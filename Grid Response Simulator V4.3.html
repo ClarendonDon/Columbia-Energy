@@ -1,0 +1,2244 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Grid Response Simulator V4.3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: control-room console. Setup screen for the day's hourly demand, then a run view with live readouts, frequency trace, full-day output chart and plant tiles. */
+:root{
+  --bg:#F2F4F7; --surface:#FFFFFF; --sunk:#E8ECF1; --fg:#121821; --muted:#566273; --line:#D5DBE3;
+  --accent:#1D5BC4; --accent-fg:#FFFFFF;
+  --ok:#1C7F47; --warn:#9A6400; --bad:#BC2F25; --okbg:#E3F3E9; --warnbg:#FBF0D9; --badbg:#FBE3E0;
+  --nuclear:#7B4FC9; --coal:#5E5A55; --gas:#D06A1B; --hydro:#13858A; --solar:#C99300; --wind:#2D8BD8; --battery:#2E9B5A;
+  --gas2:#E99A52; --gas3:#8C3F0C; --peaker:#C2408A; --ext:#9AA6B5;
+  --pk1:#C2408A; --pk2:#E27AB0; --pk3:#8E2463; --pk4:#D9466B; --pk5:#A0679A;
+  --cres:#2F5FB3; --csc:#D9822E; --clci:#7A4AB0; --closs:#B9C2CE; --m1:#1D5BC4; --m2:#8A96A6; --m3:#C2408A; --m4:#13858A;
+  --display:'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --body:Inter, system-ui, -apple-system, sans-serif;
+  --mono:'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542;
+  --accent:#6FA3FF; --accent-fg:#0B1320;
+  --ok:#52C886; --warn:#E8AE45; --bad:#FF7466; --okbg:#173326; --warnbg:#3A2D12; --badbg:#3D1C1A;
+  --nuclear:#A585F0; --coal:#A9A39C; --gas:#F08A3E; --hydro:#3FC1C6; --solar:#F0C23C; --wind:#5DB0F5; --battery:#55C985;
+  --gas2:#F8BC85; --gas3:#C1601C; --peaker:#F06FB4; --ext:#5C6878;
+  --pk1:#F06FB4; --pk2:#F7A6D0; --pk3:#C9488E; --pk4:#FF7A95; --pk5:#D9A0C8;
+  --cres:#6B9AF0; --csc:#F0A35A; --clci:#A985E0; --closs:#4A5666; --m1:#6FA3FF; --m2:#7D8A9B; --m3:#F06FB4; --m4:#3FC1C6;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542;
+  --accent:#6FA3FF; --accent-fg:#0B1320;
+  --ok:#52C886; --warn:#E8AE45; --bad:#FF7466; --okbg:#173326; --warnbg:#3A2D12; --badbg:#3D1C1A;
+  --nuclear:#A585F0; --coal:#A9A39C; --gas:#F08A3E; --hydro:#3FC1C6; --solar:#F0C23C; --wind:#5DB0F5; --battery:#55C985;
+  --gas2:#F8BC85; --gas3:#C1601C; --peaker:#F06FB4; --ext:#5C6878;
+  --pk1:#F06FB4; --pk2:#F7A6D0; --pk3:#C9488E; --pk4:#FF7A95; --pk5:#D9A0C8;
+  --cres:#6B9AF0; --csc:#F0A35A; --clci:#A985E0; --closs:#4A5666; --m1:#6FA3FF; --m2:#7D8A9B; --m3:#F06FB4; --m4:#3FC1C6;
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:24px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:18px;font-weight:600}
+.lede{margin:4px 0 0;color:var(--muted);max-width:70ch}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.transport{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px}
+.btn:hover{border-color:var(--muted)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.big{min-height:48px;font-size:16px}
+.btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#carbonSetup,#carbonRun,#cleanSetup,#cleanRun,#agcBtn,#roofSetup,#roofRun,#hbSetup,#hbRun,#drSetup,#drRun{background:#FF0000;color:#FFFFFF;border-color:#FF0000}
+#carbonSetup[aria-pressed="true"],#carbonRun[aria-pressed="true"],#cleanSetup[aria-pressed="true"],#cleanRun[aria-pressed="true"],#agcBtn[aria-pressed="true"],#roofSetup[aria-pressed="true"],#roofRun[aria-pressed="true"],#hbSetup[aria-pressed="true"],#hbRun[aria-pressed="true"],#drSetup[aria-pressed="true"],#drRun[aria-pressed="true"]{background:#FFFFFF;color:#121821;border-color:#9AA6B5}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.lg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select.btn{text-align:left;width:100%}
+#pace,#gridSetup,#gridSel{background:#000099;color:#FFFFFF;border-color:#000099;color-scheme:dark}
+#pace option,#gridSetup option,#gridSel option{background:#000099;color:#FFFFFF}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--surface);color:var(--fg);border:0;padding:8px 12px;font-weight:600;font-size:14px;min-height:40px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.chart-box{position:relative;height:300px;border-radius:8px;background:var(--sunk);overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.field{display:flex;flex-direction:column;gap:8px}
+
+/* Setup */
+.two{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}
+@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.setup-main{padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.presets{display:flex;gap:8px;flex-wrap:wrap}
+.chart-box.preview{height:240px}
+.pv-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.pv-legend span{display:inline-flex;align-items:center;gap:6px}
+.sw-box{width:12px;height:12px;border-radius:2px;display:inline-block}
+.sw-line{width:18px;height:0;border-top:2px solid;display:inline-block}
+.hours{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.hr{display:flex;flex-direction:column;gap:2px}
+.hr label{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hr input{width:100%;font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);min-height:40px}
+.hr.short input{border-color:var(--warn);background:var(--warnbg)}
+.hr input[aria-invalid="true"]{border-color:var(--bad);background:var(--badbg)}
+.msg{margin:0;font-size:14px;padding:10px 14px;border-radius:8px}
+.msg.ok{background:var(--okbg);color:var(--ok)} .msg.warn{background:var(--warnbg);color:var(--warn)} .msg.bad{background:var(--badbg);color:var(--bad)}
+.paste summary{cursor:pointer;font-weight:600;font-size:14px}
+.paste[open]{display:flex;flex-direction:column;gap:8px}
+.paste textarea{width:100%;font-family:var(--mono);font-size:13px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);resize:vertical}
+.paste .btn{align-self:flex-start}
+.side{padding:20px;display:flex;flex-direction:column;gap:20px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv dd small{display:block;font-family:var(--body);font-size:12px;color:var(--muted)}
+
+/* Run */
+.clock{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.clock .t{font-family:var(--mono);font-size:26px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.progress{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:0}
+.live{padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.readouts{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:20px;align-items:end}
+@media (max-width:700px){.readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.freq{grid-column:1/-1}}
+.freq .val{font-family:var(--mono);font-size:clamp(40px,6vw,56px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.freq .val small{font-size:.4em;font-weight:500;color:var(--muted);margin-left:4px}
+.stat .v{font-family:var(--mono);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat .s{font-size:12px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.02em}
+.chip.ok{background:var(--okbg);color:var(--ok)} .chip.warn{background:var(--warnbg);color:var(--warn)} .chip.bad{background:var(--badbg);color:var(--bad)}
+.chart-box.freq-box{height:260px}
+.blackout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:color-mix(in srgb, var(--bg) 82%, transparent)}
+.blackout h3{font-size:24px;color:var(--bad)}
+.blackout p{margin:0;max-width:44ch;color:var(--fg)}
+.balance{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.balance b{font-family:var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+.sub-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+.sub-head .hint{margin-top:2px}
+.when{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.chart-box.mix-box{height:300px}
+.mix-box canvas{cursor:crosshair;touch-action:pan-y}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px}
+.lg{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px;background:transparent;border:1px solid transparent;border-radius:6px;padding:4px 8px;color:var(--fg);font-size:13px;text-align:left;min-height:32px}
+button.lg:not(:disabled):hover{border-color:var(--line)}
+button.lg:disabled{cursor:default;color:var(--fg)}
+.lg[aria-pressed="false"]{opacity:.45}
+.lg[aria-pressed="false"] .nm{text-decoration:line-through}
+.lg .sw{height:0;border-top:3px solid}
+.lg .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg .mv{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);font-size:12.5px}
+.events{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.events .btn{font-size:13px;padding:8px 10px}
+.events .wide{grid-column:1/-1}
+.switch{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.switch p{margin:0;font-size:13px;color:var(--muted)}
+.plants{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.plant{padding:16px;display:flex;flex-direction:column;gap:10px;transition:opacity .2s}
+.plant.off{opacity:.62}
+.plant-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.plant-name{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:600;font-size:16px;line-height:1.25}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.status{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.status.on{background:var(--okbg);color:var(--ok)} .status.start{background:var(--warnbg);color:var(--warn)} .status.offl{background:var(--sunk);color:var(--muted)}
+.mw{font-family:var(--mono);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.mw small{font-size:13px;color:var(--muted);font-weight:500}
+.bar{height:8px;border-radius:4px;background:var(--sunk);position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;left:0;border-radius:4px}
+.bar.center::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--muted)}
+.meta{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:2px;font-size:12.5px;margin:0}
+.meta dt{color:var(--muted)} .meta dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.plant .btn{width:100%}
+.plant .btn.trip{color:var(--bad)}
+.foot{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+@media (max-width:900px){.foot{grid-template-columns:minmax(0,1fr)}}
+.foot .panel{padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.exp{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.exp li{display:grid;grid-template-columns:28px 1fr;gap:10px}
+.exp .n{font-family:var(--mono);font-weight:700;color:var(--accent)}
+.exp p{margin:0} .exp strong{font-weight:600}
+.exp .why{color:var(--muted);font-size:13.5px}
+.log{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto;font-size:13.5px}
+.log li{display:grid;grid-template-columns:52px 1fr;gap:8px}
+.log time{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.summary{padding:24px;display:flex;flex-direction:column;gap:20px;border-color:var(--accent)}
+.sum-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.sum-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}
+.energy{display:flex;flex-direction:column;gap:8px}
+.erow{display:grid;grid-template-columns:130px minmax(0,1fr) 96px 48px 90px;gap:12px;align-items:center;font-size:14px}
+@media (max-width:560px){.erow{grid-template-columns:96px minmax(0,1fr) 80px}.erow .pct,.erow .co{display:none}}
+.erow .nm{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.erow .v,.erow .pct,.erow .co{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.erow .pct{color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);margin:0;max-width:95ch}
+.erow.head{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.erow.head span{font-family:var(--body)}
+.setup-col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.econ-table{width:100%;border-collapse:collapse;font-size:14px;min-width:660px}
+.econ-table th{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);background:var(--sunk);white-space:nowrap}
+.econ-table th:first-child,.econ-table td:first-child{text-align:left}
+.econ-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle}
+.econ-table tr:last-child td{border-bottom:0}
+.pn{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.econ-table input,.price-in{width:72px;text-align:right;font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);min-height:38px}
+.price-in{width:100%;font-size:15px;text-align:left;min-height:40px}
+.econ-table input[aria-invalid="true"],.price-in[aria-invalid="true"]{border-color:var(--bad);background:var(--badbg)}
+.econ-table .dc{font-family:var(--mono);font-weight:700}
+.econ-table .dc small{display:block;font-family:var(--body);font-weight:400;font-size:11.5px;color:var(--muted)}
+.rank{display:inline-block;min-width:30px;text-align:center;font-family:var(--mono);font-weight:700;font-size:13px;padding:2px 8px;border-radius:999px;background:var(--sunk)}
+.muted{color:var(--muted)}
+.chart-box.supply{height:260px}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.econ-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding-top:12px;border-top:1px solid var(--line)}
+@media (max-width:700px){.econ-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cmp{margin:0;font-size:14px;padding:10px 14px;border-radius:8px;background:var(--sunk)}
+.chart-box.dayf-box{height:200px}
+.chart-box.price-box{height:220px}
+.btn.danger{color:var(--bad)}
+.btn.danger[aria-pressed="true"]{background:var(--bad);color:var(--surface);border-color:var(--bad)}
+.sum-group{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--line)}
+.der{display:flex;flex-direction:column;gap:12px}
+.der-row{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:8px}
+.der-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.der-head h3{font-size:16px;font-weight:600}
+.der-in{display:flex;flex-wrap:wrap;gap:12px}
+.der-in label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.der-in input{width:130px;font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);min-height:38px}
+.der-in input[aria-invalid="true"]{border-color:var(--bad);background:var(--badbg)}
+.der-row.off .der-in{opacity:.6}
+/* Editable fields */
+.hr input,.econ-table input,.price-in,.der-in input,.paste textarea{background:#000099;color:#FFFFFF;border-color:#000099;color-scheme:dark}
+.hr input::placeholder,.paste textarea::placeholder{color:#B8C2FF}
+.hr.short input{background:#000099;border:2px solid var(--warn)}
+.hr input[aria-invalid="true"],.econ-table input[aria-invalid="true"],.price-in[aria-invalid="true"],.der-in input[aria-invalid="true"]{background:#000099;border:2px solid var(--bad)}
+.mix-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.mix-table input{width:120px}
+.econ-table tr.cls-row td{background:var(--sunk);font-weight:700}
+.econ-table td.ind{padding-left:26px}
+.hr input[readonly]{opacity:.78;cursor:default}
+.cls-table{min-width:1080px}
+.cls-table td{font-family:var(--mono)}
+.cls-table td:first-child{font-family:var(--body)}
+.cls-table td small{display:block;font-family:var(--body);font-size:11.5px;color:var(--muted);font-weight:400}
+@media (prefers-reduced-motion: reduce){.plant{transition:none}}
+</style>
+
+<div class="wrap">
+  <p class="msg warn" id="nojs" role="alert">This simulator runs in a web browser. If the demand values and plant table below are empty, the app you opened it in is showing a preview without running it. Save the file to your computer, then open it in Chrome, Edge, Safari or Firefox.</p>
+  <header class="top">
+    <div>
+      <h1>Grid Response Simulator V4.3</h1>
+      <p class="lede">Set the customer mix and each plant's cost and emissions, then run the day. Demand comes from residential, small commercial and large customers, plants are dispatched cheapest first, and the summary shows what it costs to serve each rate class.</p>
+    </div>
+    <div class="transport" id="transport" hidden>
+      <div class="clock">
+        <span class="label">Time of day</span>
+        <span class="t" id="clock">00:00</span>
+        <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+      </div>
+      <button class="btn primary" id="playBtn" type="button">Pause</button>
+      <div class="seg" role="group" aria-label="Simulation speed">
+        <button type="button" data-speed="1" aria-pressed="true">1×</button>
+        <button type="button" data-speed="4" aria-pressed="false">4×</button>
+        <button type="button" data-speed="16" aria-pressed="false">16×</button>
+      </div>
+      <button class="btn" id="editBtn" type="button">Modify Parameters</button>
+      <button class="btn" id="pdfBtn" type="button">Output to PDF</button>
+    </div>
+  </header>
+
+  <!-- Setup -->
+  <section id="setup" class="two" aria-labelledby="setupH">
+    <div class="setup-col">
+    <div class="panel setup-main">
+      <div class="mix-head">
+        <div><h2>Customer mix</h2><p class="hint">The customers in each rate class drive demand. Every customer type has an hourly load profile for the four day types, and the plants also cover 6.5% delivery losses. The starting counts reproduce the four V4.2 demand presets.</p></div>
+        <div class="seg" role="group" aria-label="Where demand comes from"><button type="button" id="srcMix" aria-pressed="true">From customer mix</button><button type="button" id="srcDirect" aria-pressed="false">Enter hourly values</button></div>
+      </div>
+      <div class="table-wrap"><table class="econ-table mix-table"><thead><tr><th scope="col">Rate class / customer type</th><th scope="col">Customers</th><th scope="col">Share of customers</th><th scope="col">Peak kW each</th><th scope="col">MW at system peak</th></tr></thead><tbody id="mixBody"></tbody></table></div>
+      <p class="msg ok" id="mixMsg" role="status"></p>
+      <button class="btn" type="button" id="mixReset" style="align-self:flex-start">Reset to starting counts</button>
+    </div>
+    <div class="panel setup-main">
+      <div>
+        <h2 id="setupH">System demand for each hour</h2>
+        <p class="hint">Pick the day type. With demand from the customer mix, these values are calculated and include losses; switch to Enter hourly values to type or paste your own, from 500 to 9,000 MW. During the run, demand moves smoothly from one hour's value to the next.</p>
+      </div>
+      <div class="presets" role="group" aria-label="Day type">
+        <button class="btn" type="button" data-preset="summer" aria-pressed="true">Summer weekday</button>
+        <button class="btn" type="button" data-preset="winter" aria-pressed="false">Winter weekday</button>
+        <button class="btn" type="button" data-preset="spring" aria-pressed="false">Spring weekend</button>
+        <button class="btn" type="button" data-preset="heat" aria-pressed="false">Heat wave</button>
+      </div>
+      <div class="chart-box preview"><canvas id="preview" role="img" aria-label="Demand for each hour compared with the capacity the plants can supply"></canvas></div>
+      <div class="pv-legend">
+        <span><i class="sw-box" style="background:var(--cres)"></i>Residential</span>
+        <span><i class="sw-box" style="background:var(--csc)"></i>Small commercial</span>
+        <span><i class="sw-box" style="background:var(--clci)"></i>Large commercial &amp; industrial</span>
+        <span><i class="sw-box" style="background:var(--closs)"></i>Delivery losses</span>
+        <span><i class="sw-box" style="background:transparent;outline:2px solid var(--warn)"></i>Demand above capacity</span>
+        <span><i class="sw-line" style="border-top-color:var(--fg);border-top-style:dashed"></i>Total capacity available</span>
+        <span><i class="sw-line" style="border-top-color:var(--solar)"></i>Expected solar + wind</span>
+        <span id="pvNet" hidden><i class="sw-line" style="border-top-color:var(--fg);border-top-width:3px"></i>Demand after policy considerations</span>
+      </div>
+      <div class="hours" id="hours"></div>
+      <p class="msg ok" id="setupMsg" role="status"></p>
+      <details class="paste">
+        <summary>Paste 24 values from a spreadsheet</summary>
+        <label class="hint" for="pasteBox">Paste one value per hour, starting at 00:00. Values can be separated by new lines, tabs, commas or spaces.</label>
+        <textarea id="pasteBox" rows="3" placeholder="3300&#10;3150&#10;3050 …"></textarea>
+        <button class="btn" type="button" id="pasteBtn">Apply values</button>
+        <p class="hint" id="pasteMsg" role="status"></p>
+      </details>
+    </div>
+    <div class="panel setup-main">
+      <div>
+        <h2>Plant costs and emissions</h2>
+        <p class="hint">Variable cost covers fuel and operating cost for each megawatt-hour. Economic dispatch runs every online plant at its minimum output, then loads the cheapest plants first. Nuclear, solar and wind run whenever they are available, and the battery follows its own charging rule.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="econ-table">
+          <thead><tr><th scope="col">Plant</th><th scope="col">Capacity</th><th scope="col">Minimum</th><th scope="col">Cost $/MWh</th><th scope="col">CO₂ t/MWh</th><th scope="col">Dispatch cost</th><th scope="col">Merit order</th></tr></thead>
+          <tbody id="econBody"></tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="font-size:15px;font-weight:600">Merit Order</h3>
+        <p class="hint">Each block is a plant: its width is capacity and its height is dispatch cost without a carbon price. Plants are used from left to right until demand is met. Solar and wind are shown at full capacity; their actual output depends on the hour. Dispatch follows this order while emissions cost is off.</p>
+      </div>
+      <div class="chart-box supply"><canvas id="supply" role="img" aria-label="Merit order: plants sorted by dispatch cost without a carbon price against cumulative capacity"></canvas></div>
+      <div class="pv-legend">
+        <span><i class="sw-line" style="border-top-color:var(--muted);border-top-style:dotted"></i>Lowest and peak demand</span>
+      </div>
+      <div>
+        <h3 style="font-size:15px;font-weight:600">Merit Order with Carbon Price</h3>
+        <p class="hint" id="supCHint"></p>
+      </div>
+      <div class="chart-box supply"><canvas id="supply2" role="img" aria-label="Merit order with the carbon price added to each plant's dispatch cost"></canvas></div>
+      <div class="pv-legend">
+        <span><i class="sw-line" style="border-top-color:var(--muted);border-top-style:dotted"></i>Lowest and peak demand</span>
+      </div>
+      <p class="msg ok" id="econMsg" role="status"></p>
+    </div>
+    <div class="panel setup-main">
+      <div>
+        <h2>Policy considerations</h2>
+        <p class="hint">These sit behind customers' meters. When switched on, they lower the demand the power plants must serve. You can switch them on or off during the run too.</p>
+      </div>
+      <div class="der">
+        <div class="der-row" id="roofRow">
+          <div class="der-head"><div><h3 id="roofLbl">Rooftop solar</h3><p class="hint" id="roofSum"></p></div><button class="btn" type="button" id="roofSetup" aria-pressed="false" aria-describedby="roofLbl">Off</button></div>
+          <div class="der-in">
+            <label for="roofN">Homes<input id="roofN" type="number" min="0" max="1000000" step="100" inputmode="numeric"></label>
+            <label for="roofKw">kW per home<input id="roofKw" type="number" min="0" max="1000" step="0.5" inputmode="decimal"></label>
+          </div>
+        </div>
+        <div class="der-row" id="hbRow">
+          <div class="der-head"><div><h3 id="hbLbl">Home battery storage</h3><p class="hint" id="hbSum"></p></div><button class="btn" type="button" id="hbSetup" aria-pressed="false" aria-describedby="hbLbl">Off</button></div>
+          <div class="der-in">
+            <label for="hbN">Homes<input id="hbN" type="number" min="0" max="1000000" step="100" inputmode="numeric"></label>
+            <label for="hbKw">kW per home<input id="hbKw" type="number" min="0" max="100" step="0.5" inputmode="decimal"></label>
+            <label for="hbHrs">Hours of storage<input id="hbHrs" type="number" min="0.5" max="12" step="0.5" inputmode="decimal"></label>
+          </div>
+        </div>
+        <div class="der-row" id="drRow">
+          <div class="der-head"><div><h3 id="drLbl">Demand response</h3><p class="hint" id="drSum"></p></div><button class="btn" type="button" id="drSetup" aria-pressed="false" aria-describedby="drLbl">Off</button></div>
+          <div class="der-in">
+            <label for="drN">Businesses<input id="drN" type="number" min="0" max="100000" step="10" inputmode="numeric"></label>
+            <label for="drKw">kW each<input id="drKw" type="number" min="0" max="100000" step="10" inputmode="decimal"></label>
+            <label for="drH">Most hours in a row<input id="drH" type="number" min="0.5" max="12" step="0.5" inputmode="decimal"></label>
+          </div>
+        </div>
+      </div>
+      <p class="msg bad" id="derMsg" role="status" hidden></p>
+    </div>
+    </div>
+    <aside class="panel side" aria-label="Day settings">
+      <div class="field">
+        <span class="label">This day</span>
+        <dl class="kv">
+          <dt>Peak demand</dt><dd><span id="sPeak">—</span><small id="sPeakAt"></small></dd>
+          <dt>Lowest demand</dt><dd><span id="sLow">—</span><small id="sLowAt"></small></dd>
+          <dt>Energy for the day</dt><dd id="sEnergy">—</dd>
+          <dt>Capacity at 17:00</dt><dd><span id="sCap">—</span><small>if every plant runs</small></dd>
+        </dl>
+      </div>
+      <div class="field">
+        <label class="label" for="pace">How long each hour lasts</label>
+        <select id="pace" class="btn">
+          <option value="30">30 seconds (day takes 12 minutes)</option>
+          <option value="60" selected>1 minute (day takes 24 minutes)</option>
+          <option value="120">2 minutes (day takes 48 minutes)</option>
+        </select>
+        <p class="hint">Hours are compressed so you can watch a whole day. Speed it up to 16× once the run starts.</p>
+      </div>
+      <div class="field">
+        <label class="label" for="gridSetup">Rest of the grid</label>
+        <select id="gridSetup" class="btn">
+          <option value="island">Island: only these 14 plants</option>
+          <option value="small" selected>Small grid around them</option>
+          <option value="large">Large interconnection</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="carbonPrice">Emissions price ($ per ton of CO₂)</label>
+        <input id="carbonPrice" class="price-in" type="number" min="0" max="1000" step="5" value="50" inputmode="decimal">
+        <div class="toggle-row"><span id="carbonLbl" style="font-size:14px;font-weight:600">Include emissions cost in dispatch</span><button class="btn" type="button" id="carbonSetup" aria-pressed="false" aria-describedby="carbonLbl">Off</button></div>
+        <p class="hint">The price is fixed once the day starts. You can still switch emissions cost in or out of dispatch while the day runs.</p>
+      </div>
+      <div class="field">
+        <span class="label">Battery charging</span>
+        <div class="toggle-row"><span id="cleanLbl" style="font-size:14px;font-weight:600">Match charging to zero-emission output</span><button class="btn" type="button" id="cleanSetup" aria-pressed="true" aria-describedby="cleanLbl">On</button></div>
+        <p class="hint">An accounting rule. At every moment the battery's charging must be matched by output from nuclear, hydro, solar or wind, and that energy counts as zero-emission. Physically, the extra load is still met by whichever plant is marginal; the summary shows both.</p>
+      </div>
+      <button class="btn primary big" id="startBtn" type="button">Run the day</button>
+    </aside>
+  </section>
+
+  <!-- Run -->
+  <div id="run" hidden style="display:flex;flex-direction:column;gap:20px">
+    <section class="two">
+      <div class="panel live">
+        <div class="readouts">
+          <div class="freq">
+            <div class="label">Frequency</div>
+            <div class="val" id="fVal">60.000<small>Hz</small></div>
+            <div style="margin-top:8px"><span class="chip ok" id="fChip">Normal</span></div>
+          </div>
+          <div class="stat"><div class="label">Demand on the grid</div><div class="v" id="dNow">—</div><div class="s" id="dNext">—</div></div>
+          <div class="stat"><div class="label">Rate of change</div><div class="v" id="rocof">0.000</div><div class="s">Hz per second</div></div>
+          <div class="stat"><div class="label">Last nadir</div><div class="v" id="nadir">—</div><div class="s">Furthest from 60 Hz since last event</div></div>
+          <div class="stat"><div class="label">Load shed</div><div class="v" id="shed">0 MW</div><div class="s" id="shedSub">No relays operated</div></div>
+        </div>
+        <div class="chart-box freq-box">
+          <canvas id="chart" role="img" aria-label="Frequency over the last 90 seconds of simulation"></canvas>
+          <div class="blackout" id="blackout" hidden>
+            <h3>Blackout</h3>
+            <p id="blackoutMsg"></p>
+            <button class="btn primary" type="button" id="restartBtn">Restart the day</button>
+          </div>
+        </div>
+        <div class="balance">
+          <span>Generation <b id="genVal">0</b> MW</span>
+          <span>Load <b id="loadVal">0</b> MW</span>
+          <span>Imbalance <b id="imbVal">0</b> MW</span>
+          <span>Help from rest of grid <b id="extVal">0</b> MW</span>
+        </div>
+        <div class="balance">
+          <span>Behind the meter:</span>
+          <span>Rooftop solar <b id="roofVal">off</b></span>
+          <span>Home batteries <b id="hbVal">off</b></span>
+          <span>Demand response <b id="drVal">off</b></span>
+        </div>
+        <div class="sub-head">
+          <div>
+            <h2>Frequency over the day</h2>
+            <p class="hint">Every moment from 00:00 so far. The trace above zooms in on the last 90 simulated seconds. Shaded bands mark cyberattacks.</p>
+          </div>
+        </div>
+        <div class="chart-box dayf-box"><canvas id="dayf" role="img" aria-label="Frequency from 00:00 to the current time"></canvas></div>
+        <div class="sub-head">
+          <div>
+            <h2>Generator output over the day (MW)</h2>
+            <p class="hint" id="mixHint"></p>
+          </div>
+          <div class="transport">
+            <span class="when" id="mixWhen">Now</span>
+            <div class="seg" role="group" aria-label="Output chart view">
+              <button type="button" data-view="lines" aria-pressed="true">Lines</button>
+              <button type="button" data-view="stack" aria-pressed="false">Stacked</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-box mix-box"><canvas id="mix" role="img" aria-label="Output of each power plant from 00:00 to the current time"></canvas></div>
+        <div class="legend" id="legend"></div>
+        <div class="sub-head">
+          <div>
+            <h2>Customer load by rate class (MW)</h2>
+            <p class="hint">Load served at customer meters after rooftop solar, home batteries, demand response and any load shed, with delivery losses on top.</p>
+          </div>
+        </div>
+        <div class="chart-box mix-box"><canvas id="cls" role="img" aria-label="Customer load by rate class from 00:00 to the current time"></canvas></div>
+        <div class="balance" id="clsKey"></div>
+      </div>
+
+      <aside class="panel side" aria-label="System controls">
+        <div class="field">
+          <span class="label">Surprise events</span>
+          <div class="events">
+            <button class="btn" type="button" id="loadUp">Demand +300 MW</button>
+            <button class="btn" type="button" id="loadDown">Demand −300 MW</button>
+            <button class="btn" type="button" id="loadUp6">Demand +600 MW</button>
+            <button class="btn" type="button" id="loadDown6">Demand −600 MW</button>
+            <button class="btn wide" type="button" id="cloudBtn">Clouds pass over solar</button>
+            <button class="btn wide danger" type="button" id="cyberBtn" aria-pressed="false">Cyberattack on emitting plants</button>
+            <button class="btn wide" type="button" id="restoreBtn" disabled>Reconnect shed customers</button>
+          </div>
+          <p class="hint">Surprise demand changes stay on top of the hourly schedule for the rest of the day. A cyberattack cuts every plant that emits CO₂ to half its capacity until you end it.</p>
+        </div>
+        <div class="field">
+          <label class="label" for="gridSel">Rest of the grid</label>
+          <select id="gridSel" class="btn">
+            <option value="island">Island: only these 14 plants</option>
+            <option value="small">Small grid around them</option>
+            <option value="large">Large interconnection</option>
+          </select>
+          <p class="hint" id="gridHint"></p>
+        </div>
+        <div class="field">
+          <span class="label">Policy considerations</span>
+          <div class="toggle-row"><span style="font-size:14px;font-weight:600">Rooftop solar</span><button class="btn" type="button" id="roofRun" aria-pressed="false">Off</button></div>
+          <div class="toggle-row"><span style="font-size:14px;font-weight:600">Home batteries</span><button class="btn" type="button" id="hbRun" aria-pressed="false">Off</button></div>
+          <div class="toggle-row"><span style="font-size:14px;font-weight:600">Demand response</span><button class="btn" type="button" id="drRun" aria-pressed="false">Off</button></div>
+          <button class="btn" type="button" id="drCall" disabled>Call demand response now</button>
+          <p class="hint" id="drHint">Demand response is off.</p>
+        </div>
+        <div class="switch">
+          <div><div class="label">Clean battery charging</div><p>Charging must be matched, moment by moment, by zero-emission output from nuclear, hydro, solar and wind.</p></div>
+          <button class="btn" type="button" id="cleanRun" aria-pressed="true">On</button>
+        </div>
+        <div class="switch">
+          <div><div class="label">Emissions cost in dispatch</div><p id="carbonRunHint">Adds the emissions price to each plant's cost when ranking plants.</p></div>
+          <button class="btn" type="button" id="carbonRun" aria-pressed="false">Off</button>
+        </div>
+        <div class="switch">
+          <div><div class="label">Automatic generation control</div><p>Moves plants up and down to follow demand and hold 60.000 Hz. Turn it off to see governors alone.</p></div>
+          <button class="btn" type="button" id="agcBtn" aria-pressed="true">On</button>
+        </div>
+      </aside>
+    </section>
+
+    <section aria-labelledby="plantsH" style="display:flex;flex-direction:column;gap:12px">
+      <h2 id="plantsH">Power plants</h2>
+      <div class="plants" id="plants"></div>
+    </section>
+
+    <section class="foot">
+      <div class="panel">
+        <h2>Try these</h2>
+        <ol class="exp">
+          <li><span class="n">1</span><p><strong>Run the summer weekday with emissions cost off.</strong> <span class="why">Hydro, coal and the cheapest gas plant run near full output all day, while the costlier gas plants follow the load up and down.</span></p></li>
+          <li><span class="n">2</span><p><strong>Run the same day again with emissions cost on, then compare the summaries.</strong> <span class="why">Coal moves to the back of the merit order, so CO₂ falls while fuel and operating cost rises.</span></p></li>
+          <li><span class="n">3</span><p><strong>Switch emissions cost on or off in the middle of the day.</strong> <span class="why">Coal and gas trade places at their ramp limits while frequency barely moves.</span></p></li>
+          <li><span class="n">4</span><p><strong>Trip a combined-cycle plant at the evening peak.</strong> <span class="why">The system marginal cost jumps as more expensive plants and the peaker fill the gap.</span></p></li>
+          <li><span class="n">5</span><p><strong>In setup, raise the emissions price step by step.</strong> <span class="why">Watch the merit-order chart to find the price at which gas plants overtake coal.</span></p></li>
+          <li><span class="n">6</span><p><strong>Choose the heat wave preset.</strong> <span class="why">Demand exceeds what the plants can supply in the late afternoon, the peakers start one by one, and under-frequency relays shed customers.</span></p></li>
+          <li><span class="n">7</span><p><strong>Launch the cyberattack at the evening peak.</strong> <span class="why">Coal and gas plants lose half their capacity at once, so frequency plunges and relays shed customers. End the attack to watch the plants ramp back.</span></p></li>
+          <li><span class="n">9</span><p><strong>Switch on rooftop solar and rerun the summer weekday.</strong> <span class="why">Midday demand on the grid collapses, the combined-cycle plants back down to their minimum, and the price falls. The evening ramp becomes much steeper.</span></p></li>
+          <li><span class="n">10</span><p><strong>Turn on demand response, then trip a combined-cycle plant at 17:00.</strong> <span class="why">Businesses cut their load for two hours, which can keep the peakers and load shedding at bay.</span></p></li>
+          <li><span class="n">11</span><p><strong>Run the summer weekday, then compare the four cost columns in the summary.</strong> <span class="why">Splitting cost by energy charges every class the same per kWh. Splitting by peak moves cost toward small commercial customers, whose load is concentrated in the afternoon, and away from large customers that run around the clock. Splitting by hour changes little, because the plants' average cost per MWh is similar across the day; the marginal cost column shows the time-of-day difference.</span></p></li>
+          <li><span class="n">12</span><p><strong>Add 100,000 multifamily apartments and run the winter weekday.</strong> <span class="why">The peakers run longer, and the marginal cost to serve rises for every class, not only for the residential customers who added the load.</span></p></li>
+          <li><span class="n">13</span><p><strong>Run the same day with emissions cost off, then on.</strong> <span class="why">The Vs previous run column shows how much each class's CO₂ and cost per kWh change.</span></p></li>
+          <li><span class="n">8</span><p><strong>In setup, compare clean battery charging on and off.</strong> <span class="why">Nuclear, hydro and wind together almost always produce more than the battery's 400 MW of charging, so the accounting rule rarely binds. Trip nuclear, hydro and wind overnight to see it limit charging.</span></p></li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h2>Event log</h2>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </div>
+    </section>
+
+    <section id="summary" class="panel summary" aria-labelledby="sumH">
+      <div class="sum-head">
+        <div><h2 id="sumH">Summary</h2><p class="hint" id="sumLede">Figures so far. They update as the day runs and are final at 24:00.</p></div>
+        <div class="transport" id="sumActions" hidden>
+          <button class="btn primary" type="button" id="againBtn">Run the same day again</button>
+          <button class="btn" type="button" id="pdfBtn2">Output to PDF</button>
+          <button class="btn" type="button" id="editBtn2">Modify Parameters</button>
+        </div>
+      </div>
+      <div class="sum-group">
+        <span class="label">Price of electricity: system marginal cost</span>
+        <div class="sum-stats">
+          <div class="stat"><div class="label">Now</div><div class="v" id="mPrice">—</div><div class="s" id="mBy">—</div></div>
+          <div class="stat"><div class="label">Average for the day</div><div class="v" id="avgK">—</div><div class="s" id="avgSub">—</div></div>
+          <div class="stat"><div class="label">Highest hourly average</div><div class="v" id="maxK">—</div><div class="s" id="maxAt">—</div></div>
+          <div class="stat"><div class="label">Lowest hourly average</div><div class="v" id="minK">—</div><div class="s" id="minAt">—</div></div>
+        </div>
+        <div class="chart-box price-box"><canvas id="price" role="img" aria-label="Average system marginal cost for each hour, in dollars per kilowatt-hour"></canvas></div>
+        <p class="hint" id="priceNote">The system marginal cost is the dispatch cost of the last plant needed to meet demand. Bars show each hour's average; the highest hours are red and the lowest are green.</p>
+      </div>
+      <div class="sum-group">
+        <span class="label">Cost and emissions</span>
+        <div class="sum-stats">
+          <div class="stat"><div class="label">Fuel and operating cost</div><div class="v" id="cUsd">$0</div><div class="s" id="cRate">—</div></div>
+          <div class="stat"><div class="label">CO₂ emitted</div><div class="v" id="co2Tot">0 t</div><div class="s" id="co2Rate">—</div></div>
+          <div class="stat"><div class="label">Emissions cost</div><div class="v" id="ecUsd">$0</div><div class="s" id="ecSub">—</div></div>
+        </div>
+        <h3 style="font-size:15px;font-weight:600">CO₂ emitted each hour</h3>
+        <div class="chart-box price-box"><canvas id="co2h" role="img" aria-label="Tons of CO2 emitted in each hour of the day"></canvas></div>
+        <p class="hint" id="co2Note">Tons of CO₂ from all plants in each hour. The highest hour is red and the lowest is green.</p>
+      </div>
+      <div class="sum-group">
+        <span class="label">Cost to serve each rate class</span>
+        <p class="hint" id="clsLede">Starts when the day runs.</p>
+        <div class="table-wrap"><table class="econ-table cls-table"><thead><tr><th scope="col">Rate class</th><th scope="col">Customers</th><th scope="col">Energy delivered</th><th scope="col">Load at system peak</th><th scope="col">Marginal cost to serve</th><th scope="col">Cost split by energy</th><th scope="col">Cost split by peak</th><th scope="col">Cost split by hour</th><th scope="col">CO₂</th><th scope="col">CO₂ per kWh</th><th scope="col">Vs previous run</th></tr></thead><tbody id="clsBody"></tbody></table></div>
+        <h3 style="font-size:15px;font-weight:600">Cost per kWh by rate class and method</h3>
+        <div class="chart-box price-box"><canvas id="clsCost" role="img" aria-label="Cost per kilowatt-hour for each rate class under four allocation methods"></canvas></div>
+        <div class="pv-legend" id="clsCostKey"></div>
+        <ul class="note" style="padding-left:20px;display:flex;flex-direction:column;gap:4px;margin:0">
+          <li><b>Marginal cost to serve:</b> each class's energy, grossed up for losses, priced at the system marginal cost at that moment.</li>
+          <li><b>Split by energy:</b> fuel and operating cost shared by kWh, so every class pays the same per kWh.</li>
+          <li><b>Split by peak:</b> fuel and operating cost shared by each class's load at the moment of the system peak (a single coincident peak).</li>
+          <li><b>Split by hour:</b> the fuel and operating cost of each moment shared by the classes' loads at that moment. CO₂ is shared the same way. Losses are spread in proportion to load.</li>
+        </ul>
+      </div>
+      <div class="sum-group" id="dayEnd" hidden>
+        <span class="label">End of day</span>
+        <div class="sum-stats" id="sumStats"></div>
+        <p class="cmp" id="cmp" hidden></p>
+        <span class="label">Energy and emissions by plant</span>
+        <div class="energy" id="energy"></div>
+      </div>
+    </section>
+  </div>
+
+  <p class="note">Illustrative model, not a planning tool.</p>
+  <ul class="note" style="margin:-8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+    <li>Demand comes from a customer mix: ten customer types in three rate classes, each with hourly profiles for four day types. The starting counts are calibrated to reproduce the four V4.2 presets, and 6.5% delivery losses are added to customer load.</li>
+    <li>Data centers start at zero customers. Each has a 300 MW peak: about 240 MW of computing load that runs around the clock, plus cooling that peaks in the afternoon and is largest in summer.</li>
+    <li>When demand is entered by hour, it is split among the rate classes using the customer mix's hourly shares for the selected day type.</li>
+    <li>Rooftop solar and home batteries reduce residential load. Demand response reduces small commercial and large commercial and industrial load in proportion. Surprise demand changes, load shedding and the frequency response of load apply to every class in proportion.</li>
+    <li>Class cost allocations use fuel and operating cost, without the emissions cost.</li>
+    <li>Hours are compressed into seconds or minutes, while frequency follows a single-area swing equation in real simulated seconds.</li>
+    <li>Plants follow demand through economic dispatch: online plants run at least at their minimum output and are loaded cheapest first, within ramp limits.</li>
+    <li>Plants have governor droop with a ±0.036 Hz deadband.</li>
+    <li>The five gas peakers start automatically, one at a time and cheapest first, when the other plants near full output.</li>
+    <li>The battery discharges when the other plants near full output and charges when they have plenty of spare room.</li>
+    <li>With clean charging on, an accounting rule requires battery charging to be matched at every moment by zero-emission output (nuclear, hydro, solar and wind).</li>
+    <li>Solar (1,000 MW of panels) follows a fixed daily curve. It produces nothing before 06:00 or after 19:00 and peaks at about 850 MW around 12:30.</li>
+    <li>Wind (800 MW) follows a smooth daily cycle that’s stronger at night. It peaks at 650 MW around 03:00 and dips to 250 MW around 15:00.</li>
+    <li>Rooftop solar uses the same curve as grid solar, scaled to its size.</li>
+    <li>Home batteries charge from 10:00 to 15:00 (00:00 to 05:00 without rooftop solar) and discharge from 17:00 to 21:00.</li>
+    <li>Demand response is called when every peaker is running and the plants near full output, or when frequency falls below 59.9 Hz.</li>
+    <li>A cyberattack halves the available capacity of every plant that emits CO₂ until you end it.</li>
+    <li>Help from neighboring grids fades over a few minutes as their own controls take over.</li>
+    <li>Load falls 2% for every 1% drop in frequency.</li>
+    <li>Four 5% under-frequency load-shedding stages start at 59.5 Hz, and generators trip below 57.8 Hz or above 61.8 Hz, modeled on Eastern Interconnection practice.</li>
+  </ul>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<script>
+(() => {
+  { const nj = document.getElementById('nojs'); if (nj) nj.remove(); }
+  const F0 = 60, DB = 0.036, LOAD_D = 2, AGC_T = 30, FWIN = 90, FS = 0.1, SOC_MAX = 1600;
+  const UFLS = [59.5, 59.3, 59.1, 58.9];
+  const DEF = [
+    { id:'nuclear', name:'Nuclear', short:'Nuclear', col:'nuclear', kind:'sync', role:'base', cap:800, min:800, H:6, ramp:12, gov:null, resp:'None, runs flat out', cost:10, co2:0 },
+    { id:'coal', name:'Coal', short:'Coal', col:'coal', kind:'sync', role:'agc', cap:700, min:250, H:4, ramp:5, gov:{R:.03,tau:8}, resp:'Governor', cost:22, co2:1.0 },
+    { id:'cc1', name:'Gas combined cycle 1', short:'Gas CC 1', col:'gas', kind:'sync', role:'agc', cap:650, min:200, H:5, ramp:9, gov:{R:.03,tau:5}, resp:'Governor', cost:27, co2:0.36 },
+    { id:'cc2', name:'Gas combined cycle 2', short:'Gas CC 2', col:'gas2', kind:'sync', role:'agc', cap:650, min:200, H:5, ramp:9, gov:{R:.03,tau:5}, resp:'Governor', cost:29, co2:0.38 },
+    { id:'cc3', name:'Gas combined cycle 3', short:'Gas CC 3', col:'gas3', kind:'sync', role:'agc', cap:650, min:200, H:5, ramp:9, gov:{R:.03,tau:5}, resp:'Governor', cost:31, co2:0.40 },
+    { id:'pk1', name:'Gas peaker 1', short:'Peaker 1', col:'pk1', kind:'sync', role:'peaker', cap:100, min:30, H:3, ramp:15, gov:{R:.03,tau:3}, resp:'Governor', cost:70, co2:0.55 },
+    { id:'pk2', name:'Gas peaker 2', short:'Peaker 2', col:'pk2', kind:'sync', role:'peaker', cap:100, min:30, H:3, ramp:15, gov:{R:.03,tau:3}, resp:'Governor', cost:76, co2:0.57 },
+    { id:'pk3', name:'Gas peaker 3', short:'Peaker 3', col:'pk3', kind:'sync', role:'peaker', cap:100, min:30, H:3, ramp:15, gov:{R:.03,tau:3}, resp:'Governor', cost:82, co2:0.60 },
+    { id:'pk4', name:'Gas peaker 4', short:'Peaker 4', col:'pk4', kind:'sync', role:'peaker', cap:100, min:30, H:3, ramp:15, gov:{R:.03,tau:3}, resp:'Governor', cost:90, co2:0.62 },
+    { id:'pk5', name:'Gas peaker 5', short:'Peaker 5', col:'pk5', kind:'sync', role:'peaker', cap:100, min:30, H:3, ramp:15, gov:{R:.03,tau:3}, resp:'Governor', cost:100, co2:0.65 },
+    { id:'hydro', name:'Hydro', short:'Hydro', col:'hydro', kind:'sync', role:'agc', cap:400, min:0, H:3.5, ramp:15, gov:{R:.03,tau:4}, resp:'Governor', cost:18, co2:0 },
+    { id:'solar', name:'Solar', short:'Solar', col:'solar', kind:'ibr', role:'solar', cap:1000, min:0, H:0, ramp:80, gov:null, resp:'None', cost:0, co2:0 },
+    { id:'wind', name:'Wind', short:'Wind', col:'wind', kind:'ibr', role:'wind', cap:800, min:0, H:0, ramp:60, gov:null, resp:'None', cost:0, co2:0 },
+    { id:'battery', name:'Battery storage', short:'Battery', col:'battery', kind:'ibr', role:'battery', cap:400, min:0, H:0, ramp:400, gov:{R:.002,tau:.15,db:.017}, resp:'Fast frequency response', cost:0, co2:0 },
+  ];
+  const DASH = { cc2:[7,4], cc3:[2,3], pk2:[7,4], pk3:[2,3], pk5:[8,3,2,3] };
+  const STACK = ['nuclear', 'coal', 'cc1', 'cc2', 'cc3', 'hydro', 'pk1', 'pk2', 'pk3', 'pk4', 'pk5', 'wind', 'solar', 'battery'];
+  const GRIDS = {
+    island:{ H:0, beta:0, hint:'No neighbors. These 10 plants must handle every event alone.' },
+    small:{ H:20000, beta:1500, hint:'Neighbors add 20,000 MW·s of inertia and 1,500 MW/Hz of fast response that fades over a few minutes.' },
+    large:{ H:200000, beta:15000, hint:'Neighbors add 200,000 MW·s of inertia and 15,000 MW/Hz of fast response that fades over a few minutes.' },
+  };
+  const SUMMER = [3200,3050,2950,2900,2950,3150,3450,3800,4050,4250,4400,4500,4600,4650,4700,4750,4800,4850,4750,4550,4300,4000,3700,3450];
+  const PRESETS = {
+    summer: SUMMER,
+    winter: [3400,3250,3200,3200,3300,3600,4100,4600,4700,4500,4300,4200,4100,4050,4050,4150,4450,4900,5000,4850,4600,4300,3950,3650],
+    spring: [2900,2750,2650,2600,2600,2650,2800,3000,3200,3350,3400,3450,3450,3400,3400,3450,3600,3850,3950,3850,3650,3450,3200,3000],
+    heat: SUMMER.map(v => Math.round(v * 1.12 / 50) * 50),
+  };
+  /* ---------- Customer mix (V4.3) ---------- */
+  const LP = {"loss":0.065,"types":[{"id":"sf","name":"Single-family home","cls":"res","n":830000,"kw":{"S":[1.5276,1.4424,1.3846,1.3536,1.3705,1.4247,1.4149,1.4259,1.4183,1.4081,1.393,1.4189,1.4752,1.5167,1.5871,1.657,1.728,1.8386,1.8888,1.8529,1.8256,1.7479,1.7175,1.6659],"W":[1.7588,1.6747,1.6364,1.6369,1.6986,1.8287,1.9262,2.0613,1.9115,1.6712,1.4326,1.3511,1.3049,1.2722,1.2872,1.3515,1.6453,2.026,2.1711,2.1501,2.1028,2.013,1.942,1.8745],"P":[1.3764,1.2943,1.2425,1.2049,1.1923,1.2101,1.2314,1.2426,1.2327,1.2154,1.1943,1.1867,1.1621,1.1447,1.1655,1.205,1.3509,1.5728,1.6794,1.6894,1.6283,1.5599,1.4793,1.4146],"H":[1.8002,1.6853,1.6243,1.5913,1.6086,1.6867,1.6661,1.6866,1.6884,1.6701,1.6653,1.6913,1.7525,1.7987,1.8782,1.9566,2.0554,2.1804,2.2207,2.1876,2.1444,2.0679,2.0198,1.9452]}},{"id":"mf","name":"Multifamily apartment","cls":"res","n":600000,"kw":{"S":[0.8093,0.7659,0.7365,0.7206,0.7296,0.7671,0.7619,0.7857,0.763,0.7437,0.7167,0.739,0.7671,0.7926,0.823,0.853,0.8837,0.9436,0.9783,0.9655,0.9473,0.9034,0.8887,0.8784],"W":[0.8545,0.8129,0.8035,0.8037,0.8197,0.8897,0.9333,0.9863,0.89,0.79,0.7011,0.6656,0.6427,0.6409,0.6485,0.6658,0.8227,0.9984,1.0756,1.07,1.0412,1.0014,0.9607,0.9219],"P":[0.7969,0.7542,0.7114,0.6971,0.7014,0.7001,0.7066,0.7115,0.7116,0.6974,0.6768,0.6725,0.6754,0.6669,0.679,0.7003,0.7778,0.8872,0.9453,0.9452,0.9147,0.8768,0.8308,0.8142],"H":[0.9408,0.8828,0.8522,0.8356,0.8447,0.8959,0.8849,0.9167,0.8959,0.8701,0.8451,0.8689,0.8989,0.9272,0.9606,0.9935,1.0368,1.1038,1.1345,1.1244,1.0976,1.0543,1.0309,1.0117]}},{"id":"laund","name":"Laundromat","cls":"sc","n":2000,"kw":{"S":[2.0233,1.9895,1.964,1.9476,1.9719,2.9888,7.9156,15.5201,20.0128,23.9782,26.2855,25.659,24.6949,23.6598,23.6894,23.7073,24.6541,25.3312,25.2222,23.5811,20.1898,15.7115,5.9912,3.0289],"W":[1.9873,1.9587,1.9598,1.9603,1.9751,2.9655,8.9362,16.7663,21.6333,25.4321,27.4023,26.7942,25.3578,24.3848,24.6723,24.9531,25.2026,26.1438,26.8601,25.3475,21.8348,17.3709,6.1979,3.0729],"P":[2.0698,2.0383,2.004,1.9916,2.0039,3.0004,8.075,18.037,25.1661,29.6489,31.4692,31.2702,30.4827,29.623,29.2184,29.6912,29.5052,28.1295,26.186,23.3797,20.1027,14.2734,5.066,3.0531],"H":[2.1248,2.0716,2.0532,2.0404,2.0627,3.1533,8.3064,16.3595,21.2312,25.3438,28.0026,27.2553,26.1445,25.0055,24.982,24.9475,26.1329,26.7718,26.4268,24.8103,21.1348,16.5649,6.2788,3.1518]}},{"id":"market","name":"Supermarket","cls":"sc","n":900,"kw":{"S":[141.1272,144.237,139.4453,136.3304,140.0062,138.9783,156.4314,175.9101,191.0314,202.8922,214.0387,214.4357,217.6813,218.3979,220.494,222.4837,223.7132,220.7437,216.1906,210.4161,201.8977,187.2128,167.1555,150.2338],"W":[129.3736,123.8704,122.1139,121.2357,123.0684,128.7037,145.8985,165.0985,178.71,183.6764,187.0914,184.7874,181.1269,180.6278,182.7578,184.8376,181.8189,184.8094,188.9468,185.8815,180.374,169.1518,153.7068,140.9867],"P":[123.1917,117.5308,113.6861,112.0589,113.6835,117.1942,131.4211,149.106,163.1137,170.4811,175.8571,178.4239,181.0485,181.4409,184.7356,187.7252,186.5487,182.8415,179.561,173.9453,166.3898,157.3951,139.4556,128.7176],"H":[152.7323,154.7742,150.2248,147.1876,150.9212,151.1078,169.1685,191.0869,208.85,220.9954,234.9836,234.731,237.4955,237.8683,239.6252,241.2718,244.3721,240.421,233.4318,228.1436,217.8011,203.4083,180.5276,161.1026]}},{"id":"rest","name":"Restaurant","cls":"sc","n":8000,"kw":{"S":[6.07,4.9737,4.91,4.8689,4.9298,7.9701,13.8522,19.4001,23.4754,27.7663,31.918,40.3212,43.9021,40.0396,34.623,32.8255,36.5246,45.2344,50.4445,48.9762,42.215,32.8764,21.9679,10.0964],"W":[5.9619,4.8968,4.8995,4.9008,5.9253,8.8966,15.8866,21.6975,25.2844,27.3464,31.4969,36.9575,39.8479,36.1256,31.0688,31.8,33.3035,43.2724,50.0153,48.8174,41.7708,32.3099,20.6595,9.2188],"P":[6.2093,5.0959,5.01,4.9791,5.0099,6.0007,10.0938,16.0329,24.0536,31.8805,35.1714,40.4673,42.491,38.8802,33.931,32.5646,36.1676,45.0071,50.5015,48.6299,42.9996,34.1339,24.3166,12.2123],"H":[6.5691,5.337,5.2896,5.2567,5.3141,8.6657,14.9801,21.0738,25.6651,30.2438,35.0414,44.1375,47.8983,43.6092,37.6271,35.5975,39.8975,49.2666,54.4674,53.1024,45.5402,35.7205,23.7253,10.8268]}},{"id":"retail","name":"Small retail or office","cls":"sc","n":150000,"kw":{"S":[1.2747,1.1937,1.1588,1.1491,1.1832,1.3948,2.0778,3.2592,4.3332,5.1665,5.784,5.9024,6.0188,6.1155,6.1232,6.0004,5.626,4.8153,3.7872,3.0037,2.2104,1.7872,1.5378,1.4135],"W":[1.3911,1.3124,1.2935,1.2938,1.3529,1.6607,2.6411,3.8562,5.0063,5.2768,5.4256,5.3052,5.2001,5.1858,5.2469,5.3066,5.0425,4.5463,3.6351,2.9678,2.2866,1.8597,1.6734,1.516],"P":[1.2212,1.1415,1.1222,1.1153,1.1222,1.2001,1.4131,1.8237,2.3452,2.8493,3.1051,3.2239,3.238,3.245,3.2431,3.2132,2.927,2.4903,2.1118,1.6894,1.4072,1.3152,1.2462,1.2212],"H":[1.4,1.2999,1.2668,1.259,1.2943,1.539,2.2803,3.5929,4.8075,5.7109,6.4441,6.5567,6.664,6.7594,6.7531,6.6035,6.2365,5.3222,4.1498,3.305,2.4199,1.9706,1.6854,1.5382]}},{"id":"water","name":"Water treatment plant","cls":"lci","n":70,"kw":{"S":[1365.7474,1293.159,1256.9716,1246.4492,1281.7466,1394.764,1583.1138,1697.506,1711.7513,1685.8102,1665.5529,1596.2952,1593.2214,1604.7159,1626.3217,1666.7648,1728.0455,1770.4637,1791.9026,1755.4177,1677.5466,1571.1541,1497.8092,1433.6828],"W":[1291.7491,1234.0033,1215.0641,1215.3959,1244.312,1344.3707,1548.9432,1676.6275,1719.3377,1661.0382,1605.3241,1539.8953,1499.6531,1495.5203,1522.9819,1570.1255,1587.2622,1667.3072,1752.827,1736.2664,1674.0998,1573.6006,1487.4851,1393.068],"P":[1293.5958,1223.0053,1182.3516,1175.0605,1192.3446,1240.15,1372.7548,1523.1261,1643.665,1673.7276,1652.0815,1602.0767,1589.19,1592.6348,1621.5546,1668.3942,1698.8747,1734.1458,1769.8665,1729.5984,1648.419,1570.0764,1438.7312,1343.353],"H":[1390.4662,1305.4007,1273.8941,1265.9689,1299.7963,1426.6276,1610.5624,1734.6875,1760.5167,1727.4143,1720.1788,1643.8292,1635.2362,1644.2057,1662.6938,1700.4058,1775.7637,1814.0155,1820.1516,1790.5226,1702.4462,1605.9121,1521.7715,1446.2981]}},{"id":"mfg","name":"Light manufacturing plant","cls":"lci","n":260,"kw":{"S":[1992.9795,1949.6858,1914.9177,1898.8875,1942.3391,2112.0712,2443.9319,2541.409,2611.6434,2677.4633,2745.6387,2680.1994,2606.1955,2661.4801,2694.2077,2696.2371,2670.6158,2597.3286,2489.2917,2486.8417,2486.7162,2454.9284,2166.8306,2009.1752],"W":[1907.814,1870.5923,1861.7918,1862.3001,1896.0944,2046.2113,2422.706,2564.2538,2680.1441,2683.9947,2692.4739,2632.7243,2502.6678,2573.4603,2603.8077,2633.4383,2564.7834,2520.348,2509.7296,2513.5485,2521.3576,2493.2373,2200.2384,1987.1706],"P":[1573.0125,1538.9483,1502.9893,1493.7209,1502.9554,1510.1826,1554.4429,1593.27,1623.6203,1633.877,1642.1292,1631.7448,1628.9197,1632.4507,1662.0934,1688.9917,1657.938,1623.2411,1598.9135,1578.7613,1557.957,1570.0764,1560.3141,1557.0683],"H":[2061.0042,1999.137,1971.2603,1958.9966,2000.7101,2194.3425,2525.4602,2637.9738,2728.3454,2786.7458,2880.3452,2803.4742,2717.0482,2769.9198,2797.8399,2793.9739,2787.5803,2703.1296,2568.3543,2576.5198,2563.3682,2548.7532,2236.1653,2058.7734]}},{"id":"hosp","name":"Hospital or large office campus","cls":"lci","n":170,"kw":{"S":[1568.0803,1512.0013,1473.0136,1460.6827,1488.798,1554.1656,1662.2694,1765.4062,1878.0357,1963.4731,2039.0405,2020.0032,2035.7829,2035.2495,2037.8007,2029.5312,2002.9619,1935.8367,1859.7043,1804.1793,1756.49,1669.3513,1637.6047,1605.3209],"W":[1510.3528,1469.0516,1460.0367,1460.4354,1481.3238,1532.1872,1648.2344,1755.5276,1871.044,1904.117,1920.2927,1877.6788,1840.4833,1825.7002,1837.4039,1848.3756,1790.5091,1773.9373,1782.7048,1756.4556,1725.1394,1665.5643,1632.1017,1587.6878],"P":[1500.5711,1457.4146,1422.8299,1414.0558,1422.7978,1440.1742,1503.974,1563.2083,1623.6203,1653.8023,1671.9861,1671.3022,1678.5819,1682.2205,1702.6323,1719.8879,1688.6405,1643.4056,1608.9696,1578.7613,1537.8544,1529.2952,1499.5226,1485.8299],"H":[1671.8845,1598.424,1563.3728,1553.6467,1581.0908,1664.7733,1770.9846,1889.3069,2022.7921,2106.9814,2205.408,2178.4292,2188.1835,2183.8538,2181.8025,2168.3128,2155.5127,2077.1631,1978.2673,1927.2008,1866.7768,1786.8933,1742.4084,1695.9558]}},{"id":"dc","name":"Data center","cls":"lci","n":0,"kw":{"S":[264030.0,264060.0,264120.0,264300.0,264660.0,265320.0,266460.0,268350.0,271140.0,274950.0,279750.0,285210.0,290730.0,295530.0,298830.0,300000.0,298830.0,295530.0,290730.0,285210.0,279750.0,274950.0,271140.0,268350.0],"H":[282000.0,282030.0,282060.0,282150.0,282330.0,282660.0,283230.0,284160.0,285570.0,287490.0,289890.0,292620.0,295380.0,297780.0,299400.0,300000.0,299400.0,297780.0,295380.0,292620.0,289890.0,287490.0,285570.0,284160.0],"W":[258000.0,258000.0,258030.0,258060.0,258150.0,258270.0,258510.0,258900.0,259470.0,260280.0,261270.0,262410.0,263580.0,264570.0,265260.0,265500.0,265260.0,264570.0,263580.0,262410.0,261270.0,260280.0,259470.0,258900.0],"P":[255000.0,255000.0,255030.0,255090.0,255150.0,255330.0,255630.0,256080.0,256770.0,257730.0,258930.0,260310.0,261690.0,262890.0,263700.0,264000.0,263700.0,262890.0,261690.0,260310.0,258930.0,257730.0,256770.0,256080.0]}}]};
+  const LOSS = LP.loss;
+  const CLS = [['res', 'Residential', 'cres', 'Residential'], ['sc', 'Small commercial', 'csc', 'Small commercial'], ['lci', 'Large commercial & industrial', 'clci', 'Large C&I']];
+  const cIdx = { res: 0, sc: 1, lci: 2 };
+  const DT = { summer: 'S', winter: 'W', spring: 'P', heat: 'H' };
+  const DT_NAME = { S: 'Summer weekday', W: 'Winter weekday', P: 'Spring weekend', H: 'Heat wave' };
+  const MCOL = ['m1', 'm2', 'm3', 'm4'], MNAME = ['Marginal cost to serve', 'Cost split by energy', 'Cost split by peak', 'Cost split by hour'];
+  const counts = {}; LP.types.forEach(tp => { counts[tp.id] = tp.n; });
+  let demandSrc = 'mix', dayType = 'S', MIXC = null, clsAcc = null, prevClsSaved = null, clsCmp = null;
+  const cnt = (id) => Number.isFinite(counts[id]) ? counts[id] : 0;
+  function mixMeter(d) {
+    const out = [];
+    for (let h = 0; h < 24; h++) { const r = [0, 0, 0]; LP.types.forEach(tp => { r[cIdx[tp.cls]] += tp.kw[d][h] * cnt(tp.id) / 1000; }); out.push(r); }
+    return out;
+  }
+  const mixC = () => MIXC || (MIXC = mixMeter(dayType));
+  const mixDemand = (d) => mixMeter(d).map(r => Math.round((r[0] + r[1] + r[2]) * (1 + LOSS)));
+  function classShareAt(h) {
+    const m = mixC(), i = Math.min(23, Math.floor(h)), fr = h - i, a = m[i], b = m[(i + 1) % 24];
+    const v = [0, 1, 2].map(c => a[c] + (b[c] - a[c]) * fr), s = v[0] + v[1] + v[2];
+    return s > 0 ? v.map(x => x / s) : [1 / 3, 1 / 3, 1 / 3];
+  }
+  const pctTxt = (x) => (x * 100).toFixed(x > 0 && x < 0.0001 ? 3 : x < 0.01 ? 2 : 1) + '%';
+  const kwTxt = (v) => v >= 10000 ? fmt(v / 1000) + ' MW' : (v >= 100 ? fmt(v) : fmt(v, v < 10 ? 2 : 1)) + ' kW';
+  const newClsAcc = () => ({ mwh: [0, 0, 0], mc: [0, 0, 0], cost: [0, 0, 0], co2: [0, 0, 0], peak: 0, peakT: 0, atPeak: [0, 0, 0] });
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n, d = 0) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const hl = (i) => String(i).padStart(2, '0') + ':00';
+  const deadband = (d, db) => Math.abs(d) > db ? d - Math.sign(d) * db : 0;
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const solarAvail = (h) => h <= 6 || h >= 19 ? 0 : 850 * Math.pow(Math.sin(Math.PI * (h - 6) / 13), 1.2);
+  const windAvail = (h) => 450 + 200 * Math.cos(2 * Math.PI * (h - 3) / 24);
+  const FIRM = DEF.filter(d => d.role !== 'solar' && d.role !== 'wind').reduce((s, d) => s + d.cap, 0);
+  const available = (h) => FIRM + solarAvail(h) + windAvail(h);
+
+  let demand = PRESETS.summer.slice(), pace = 60, grid = 'small', phase = 'setup';
+  let units = [], f = F0, t = 0, shedStages = 0, extP = 0, extPrim = 0, extWash = 0, integ = 0, spike = 0;
+  let fHist = [], dHist = [], events = [], cloud = null, blackout = false, done = false, nadir = null, rocof = 0;
+  let fAcc = 0, dAcc = 0, running = false, speed = 1, agcOn = true, peakerAuto = false, peakerLowFor = 0, stats = null;
+  let mixView = 'lines', hoverFrac = null, legendEls = {};
+  const hidden = new Set();
+  const econ = {}; DEF.forEach(d => { econ[d.id] = { cost: d.cost, co2: d.co2 }; });
+  let carbonPrice = 50, carbonOn = false, marginal = null, prevRun = null;
+  let cyber = false, cyberStart = 0, cyberWins = [], cleanOnly = true, cleanRoom = 0, pkCool = 0;
+  let hourP = new Array(24).fill(0), hourT = new Array(24).fill(0), hourCO2 = new Array(24).fill(0);
+  const der = { roof: { on: false, n: 10000, kw: 10 }, hb: { on: false, n: 10000, kw: 5, hrs: 2 }, dr: { on: false, n: 1000, kw: 200, maxH: 2 } };
+  let hbP = 0, hbSoc = 0, drP = 0, drActive = false, drStart = 0, drReady = 0;
+  const roofCap = () => der.roof.n * der.roof.kw / 1000;
+  const roofAt = (h) => der.roof.on ? roofCap() * solarAvail(h) / 1000 : 0;
+  const hbCap = () => der.hb.n * der.hb.kw / 1000;
+  const hbE = () => hbCap() * der.hb.hrs;
+  const drMW = () => der.dr.n * der.dr.kw / 1000;
+  const hbWin = () => der.roof.on ? [10, 15] : [0, 5];
+  function hbPlan(h) {
+    if (!der.hb.on) return 0;
+    const [a, b] = hbWin();
+    if (h >= 17 && h < 21) return Math.min(hbCap(), hbE() / 4);
+    if (h >= a && h < b) return -Math.min(hbCap(), hbE() / (b - a));
+    return 0;
+  }
+  function roofNow() { return der.roof.on ? roofCap() * solarAvail(hourNow()) / 1000 * (cloud === null ? 1 : cloudFactor()) : 0; }
+  function gridDemand(h) { return schedLoad(h) + spike - roofNow() - hbP - drP; }
+  function updateDER(dt) {
+    const h = hourNow();
+    let tg = 0;
+    if (der.hb.on) {
+      const [a, b] = hbWin();
+      if (h >= 17 && h < 21) tg = Math.min(hbCap(), hbSoc / Math.max(0.05, 21 - h));
+      else if (h >= a && h < b) tg = -Math.min(hbCap(), (hbE() - hbSoc) / Math.max(0.05, b - h));
+    }
+    hbP += Math.max(-hbCap() * dt, Math.min(hbCap() * dt, tg - hbP));
+    if (!der.hb.on) hbP = 0;
+    hbSoc = Math.min(hbE(), Math.max(0, hbSoc - hbP * dt / pace));
+    if (drActive && (!der.dr.on || t - drStart >= der.dr.maxH * pace)) {
+      drActive = false; drReady = t + 2 * pace;
+      if (der.dr.on) log('Demand response ended after ' + fmt(der.dr.maxH, der.dr.maxH % 1 ? 1 : 0) + ' hours, the most businesses agreed to. It can be called again at ' + clock(drReady) + '.');
+    }
+    const dtg = drActive ? drMW() : 0;
+    drP += Math.max(-20 * dt, Math.min(20 * dt, dtg - drP));
+    const r = roofNow();
+    stats.roofMWh += r * dt / pace;
+    if (hbP > 0) stats.hbOut += hbP * dt / pace;
+    stats.drMWh += drP * dt / pace;
+  }
+  function callDR(how) {
+    if (!der.dr.on || drActive || t < drReady || blackout || done) return;
+    drActive = true; drStart = t; stats.drCalls++;
+    log('Demand response called ' + how + ': ' + fmt(der.dr.n) + ' businesses cut ' + fmt(drMW()) + ' MW for up to ' + fmt(der.dr.maxH, der.dr.maxH % 1 ? 1 : 0) + ' hours.');
+  }
+  const capOf = (u) => u.cap * (cyber && u.co2 > 0 && u.role !== 'battery' ? 0.5 : 1);
+  const minOf = (u) => Math.min(u.min, capOf(u));
+  function marginalPrice() {
+    if (marginal === 'short') return Math.max(0, ...units.filter(u => u.on && u.role !== 'battery').map(dispCost));
+    if (!marginal || marginal === 'min') return 0;
+    return dispCost(marginal);
+  }
+  const isDisp = (d) => d.role === 'agc' || d.role === 'peaker';
+  const dispCost = (u) => u.cost + (carbonOn ? carbonPrice * u.co2 : 0);
+  const dcOf = (id, on) => econ[id].cost + (on ? carbonPrice * econ[id].co2 : 0);
+  const usd = (n) => { const a = Math.abs(n); return (n < 0 ? '−$' : '$') + (a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e4 ? fmt(a / 1e3) + 'k' : fmt(a)); };
+  const ord = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+  function ranksFor(on) { const r = {}; DEF.filter(isDisp).sort((a, b) => dcOf(a.id, on) - dcOf(b.id, on)).forEach((d, i) => { r[d.id] = i + 1; }); return r; }
+
+  const dayLen = () => 24 * pace;
+  const hourNow = () => Math.min(24, t / pace);
+  const dStep = () => dayLen() / 2880;
+  const clock = (s) => { const m = Math.min(1440, Math.floor(s / pace * 60 + 1e-6)); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  const unit = (id) => units.find(u => u.id === id);
+  function schedLoad(h) { const i = Math.min(23, Math.floor(h)), fr = h - i; return demand[i] + (demand[(i + 1) % 24] - demand[i]) * fr; }
+  function cloudFactor() {
+    if (cloud === null) return 1;
+    const c = t - cloud;
+    if (c >= 31) { cloud = null; return 1; }
+    return c < 6 ? 1 - 0.6 * c / 6 : c < 16 ? 0.4 : 0.4 + 0.6 * (c - 16) / 15;
+  }
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  }
+  function fitCanvas(c) {
+    const g = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    return [g, W, H];
+  }
+
+  /* ---------- Setup ---------- */
+  function buildHours() {
+    const box = $('hours');
+    for (let i = 0; i < 24; i++) {
+      const w = document.createElement('div');
+      w.className = 'hr';
+      w.innerHTML = '<label for="h' + i + '"></label><input id="h' + i + '" type="number" inputmode="numeric" min="500" max="9000" step="10">';
+      w.firstChild.textContent = hl(i);
+      const inp = w.lastChild;
+      inp.addEventListener('input', () => {
+        demand[i] = inp.value === '' ? NaN : Number(inp.value);
+        setPreset(null); validate(); drawPreview();
+      });
+      box.appendChild(w);
+    }
+  }
+  function syncInputs() { for (let i = 0; i < 24; i++) { $('h' + i).value = demand[i]; $('h' + i).readOnly = demandSrc === 'mix'; } validate(); drawPreview(); }
+  function setPreset(key) { document.querySelectorAll('[data-preset]').forEach(b => b.setAttribute('aria-pressed', b.dataset.preset === key)); }
+  function validate() {
+    const bad = [], short = [];
+    for (let i = 0; i < 24; i++) {
+      const v = demand[i], ok = Number.isFinite(v) && v >= 500 && v <= 9000;
+      $('h' + i).setAttribute('aria-invalid', String(!ok));
+      if (!ok) bad.push(i);
+      const sh = ok && v - roofAt(i) - hbPlan(i) > available(i);
+      $('h' + i).parentNode.classList.toggle('short', sh);
+      if (sh) short.push(i);
+    }
+    const msg = $('setupMsg');
+    if (bad.length) { msg.className = 'msg bad'; msg.textContent = demandSrc === 'mix' ? 'The customer mix gives demand outside 500 to 9,000 MW at ' + bad.map(hl).join(', ') + '. Adjust the customer counts.' : 'Enter a value from 500 to 9,000 MW for ' + bad.map(hl).join(', ') + '.'; }
+    else if (short.length) { msg.className = 'msg warn'; msg.textContent = 'Demand is above what the plants can supply at ' + short.map(hl).join(', ') + '. Expect frequency to fall and customers to be shed.'; }
+    else { msg.className = 'msg ok'; msg.textContent = 'The plants can meet demand in every hour, as long as none of them trips.'; }
+    const econOk = validateMix() && validateEcon() && validateDER();
+    $('startBtn').disabled = bad.length > 0 || !econOk;
+    if (!bad.length) {
+      const mx = Math.max(...demand), mn = Math.min(...demand);
+      $('sPeak').textContent = fmt(mx) + ' MW'; $('sPeakAt').textContent = 'at ' + hl(demand.indexOf(mx));
+      $('sLow').textContent = fmt(mn) + ' MW'; $('sLowAt').textContent = 'at ' + hl(demand.indexOf(mn));
+      let e = 0; for (let i = 0; i < 24; i++) e += (demand[i] + demand[(i + 1) % 24]) / 2;
+      $('sEnergy').textContent = fmt(Math.round(e / 100) * 100) + ' MWh';
+    } else { ['sPeak', 'sLow', 'sEnergy'].forEach(id => { $(id).textContent = '—'; }); $('sPeakAt').textContent = ''; $('sLowAt').textContent = ''; }
+    $('sCap').textContent = fmt(Math.round(available(17) / 10) * 10) + ' MW';
+    return !bad.length && econOk;
+  }
+  function drawPreview() {
+    const c = $('preview');
+    if (!c.clientWidth) return;
+    const [g, W, H] = fitCanvas(c);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), accent: css('--accent'), warn: css('--warn'), solar: css('--solar') };
+    const padL = 12, padR = 64, padT = 14, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+    const vals = demand.map(v => Number.isFinite(v) ? v : 0);
+    let hi = Math.max(...vals, available(17)) * 1.06;
+    const stp = niceStep(hi / 4); hi = Math.ceil(hi / stp) * stp;
+    const y = (v) => padT + ph - v / hi * ph, x = (h) => padL + h / 24 * pw;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle';
+    for (let v = 0; v <= hi + 1e-6; v += stp) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(padL + pw, y(v)); g.stroke();
+      g.fillStyle = v === 0 ? C.fg : C.muted; g.fillText(fmt(v), padL + pw + 8, y(v));
+    }
+    const bw = pw / 24;
+    const CC = CLS.map(c => css('--' + c[2])), LC = css('--closs');
+    vals.forEach((v, i) => {
+      const sh = classShareAt(i), meter = v / (1 + LOSS), x0 = x(i) + bw * 0.14, w = bw * 0.72;
+      let acc = 0;
+      sh.forEach((q, c) => { const seg = q * meter; g.fillStyle = CC[c]; g.fillRect(x0, y(acc + seg), w, y(acc) - y(acc + seg) + 0.5); acc += seg; });
+      g.fillStyle = LC; g.fillRect(x0, y(v), w, y(acc) - y(v) + 0.5);
+      if (v - roofAt(i) - hbPlan(i) > available(i)) { g.strokeStyle = C.warn; g.lineWidth = 2.5; g.strokeRect(x0 - 1.5, y(v) - 1.5, w + 3, y(0) - y(v) + 1.5); }
+    });
+    const line = (fn, col, dash, w) => {
+      g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath();
+      for (let h = 0; h <= 24.001; h += 0.25) { const xx = x(h), yy = y(fn(h)); h ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
+      g.stroke(); g.setLineDash([]);
+    };
+    line((h) => solarAvail(h) + windAvail(h), C.solar, [], 2);
+    line(available, C.fg, [6, 4], 1.75);
+    const anyDer = der.roof.on || der.hb.on;
+    $('pvNet').hidden = !anyDer;
+    if (anyDer && vals.every(v => v > 0)) line((h) => schedLoad(Math.min(24, h)) - roofAt(h) - hbPlan(h), C.fg, [], 2.5);
+    g.fillStyle = C.muted; g.textBaseline = 'top'; g.textAlign = 'center';
+    for (let h = 0; h <= 24; h += 3) g.fillText(hl(h % 24 === 0 && h ? 24 : h), Math.min(padL + pw - 18, Math.max(padL + 18, x(h))), padT + ph + 8);
+    g.textAlign = 'left';
+  }
+  function buildMix() {
+    const body = $('mixBody'); body.innerHTML = '';
+    CLS.forEach(([c, nm, col]) => {
+      const tr = document.createElement('tr'); tr.className = 'cls-row';
+      tr.innerHTML = '<td><span class="pn"><span class="dot" style="background:var(--' + col + ')"></span><span></span></span></td><td id="mn-' + c + '"></td><td id="ms-' + c + '"></td><td></td><td id="mp-' + c + '"></td>';
+      tr.querySelector('.pn span:last-child').textContent = nm;
+      body.appendChild(tr);
+      LP.types.filter(tp => tp.cls === c).forEach(tp => {
+        const r = document.createElement('tr');
+        r.innerHTML = '<td class="ind"></td><td><input type="number" min="0" max="5000000" step="1" inputmode="numeric" id="n-' + tp.id + '"></td><td id="ts-' + tp.id + '"></td><td id="tk-' + tp.id + '"></td><td id="tp-' + tp.id + '"></td>';
+        r.firstChild.textContent = tp.name;
+        body.appendChild(r);
+        const inp = $('n-' + tp.id);
+        inp.value = counts[tp.id]; inp.setAttribute('aria-label', 'Number of customers: ' + tp.name);
+        inp.addEventListener('input', () => { counts[tp.id] = inp.value === '' ? NaN : Math.round(+inp.value); MIXC = null; if (demandSrc === 'mix') demand = mixDemand(dayType); syncInputs(); });
+      });
+    });
+    const tf = document.createElement('tr'); tf.className = 'cls-row';
+    tf.innerHTML = '<td>All customers</td><td id="mn-all"></td><td>100%</td><td></td><td id="mp-all"></td>';
+    body.appendChild(tf);
+    $('srcMix').addEventListener('click', () => setSrc('mix'));
+    $('srcDirect').addEventListener('click', () => setSrc('direct'));
+    $('mixReset').addEventListener('click', () => { LP.types.forEach(tp => { counts[tp.id] = tp.n; $('n-' + tp.id).value = tp.n; }); MIXC = null; if (demandSrc === 'mix') demand = mixDemand(dayType); syncInputs(); });
+  }
+  function setSrc(src) {
+    demandSrc = src;
+    $('srcMix').setAttribute('aria-pressed', String(src === 'mix')); $('srcDirect').setAttribute('aria-pressed', String(src === 'direct'));
+    if (src === 'mix') { demand = mixDemand(dayType); setPreset(Object.keys(DT).find(k => DT[k] === dayType)); }
+    syncInputs();
+  }
+  function validateMix() {
+    let ok = true;
+    LP.types.forEach(tp => { const v = counts[tp.id], good = Number.isFinite(v) && v >= 0 && v <= 5000000; $('n-' + tp.id).setAttribute('aria-invalid', String(!good)); ok = ok && good; });
+    const tot = LP.types.reduce((a, tp) => a + cnt(tp.id), 0);
+    if (tot <= 0) ok = false;
+    const m = mixC(), sum = (r) => r[0] + r[1] + r[2];
+    let pk = 0; for (let h = 1; h < 24; h++) if (sum(m[h]) > sum(m[pk])) pk = h;
+    CLS.forEach(([c], ci) => {
+      const n = LP.types.filter(tp => tp.cls === c).reduce((a, tp) => a + cnt(tp.id), 0);
+      $('mn-' + c).textContent = fmt(n); $('ms-' + c).textContent = tot ? pctTxt(n / tot) : '—'; $('mp-' + c).textContent = fmt(m[pk][ci]) + ' MW';
+    });
+    LP.types.forEach(tp => {
+      const n = cnt(tp.id), mw = tp.kw[dayType][pk] * n / 1000;
+      $('ts-' + tp.id).textContent = tot ? pctTxt(n / tot) : '—';
+      $('tk-' + tp.id).textContent = kwTxt(Math.max(...tp.kw[dayType]));
+      $('tp-' + tp.id).textContent = fmt(mw, mw < 10 ? 1 : 0) + ' MW';
+    });
+    $('mn-all').textContent = fmt(tot); $('mp-all').textContent = fmt(sum(m[pk])) + ' MW at ' + hl(pk);
+    const msg = $('mixMsg');
+    if (!ok) { msg.className = 'msg bad'; msg.textContent = 'Enter a whole number from 0 to 5,000,000 for each customer type, with at least one customer in total.'; return false; }
+    msg.className = 'msg ok';
+    msg.textContent = demandSrc === 'mix'
+      ? DT_NAME[dayType] + ': these customers use ' + fmt(sum(m[pk])) + ' MW at ' + hl(pk) + ', or ' + fmt(Math.round(sum(m[pk]) * (1 + LOSS))) + ' MW of system demand with losses. Change any count to reshape the day.'
+      : 'Demand is entered by hour. The customer mix only splits it among the rate classes, using the ' + DT_NAME[dayType].toLowerCase() + ' shares.';
+    return true;
+  }
+  function buildEcon() {
+    const body = $('econBody');
+    body.innerHTML = '';
+    DEF.forEach(d => {
+      const tr = document.createElement('tr');
+      const isB = d.role === 'battery';
+      const minTxt = isB || d.role === 'solar' || d.role === 'wind' ? '<span class="muted">—</span>' : d.role === 'base' ? 'Runs flat out' : fmt(d.min) + ' MW';
+      tr.innerHTML = '<td><span class="pn"><span class="dot" style="background:var(--' + d.col + ')"></span><span></span></span></td>' +
+        '<td>' + fmt(d.cap) + ' MW</td><td>' + minTxt + '</td>' +
+        '<td>' + (isB ? '<span class="muted">—</span>' : '<input type="number" min="0" max="1000" step="1" inputmode="decimal" id="c-' + d.id + '">') + '</td>' +
+        '<td>' + (isB ? '<span class="muted">—</span>' : '<input type="number" min="0" max="3" step="0.01" inputmode="decimal" id="e-' + d.id + '">') + '</td>' +
+        '<td class="dc" id="dc-' + d.id + '"></td><td id="mo-' + d.id + '"></td>';
+      tr.querySelector('.pn span:last-child').textContent = d.name;
+      body.appendChild(tr);
+      if (isB) return;
+      const ci = $('c-' + d.id), ei = $('e-' + d.id);
+      ci.setAttribute('aria-label', d.name + ' variable cost, dollars per megawatt-hour');
+      ei.setAttribute('aria-label', d.name + ' emissions, tons of CO2 per megawatt-hour');
+      ci.value = econ[d.id].cost; ei.value = econ[d.id].co2;
+      ci.addEventListener('input', () => { econ[d.id].cost = ci.value === '' ? NaN : +ci.value; validate(); });
+      ei.addEventListener('input', () => { econ[d.id].co2 = ei.value === '' ? NaN : +ei.value; validate(); });
+    });
+  }
+  function validateEcon() {
+    let ok = true;
+    DEF.forEach(d => {
+      if (d.role === 'battery') return;
+      const c = econ[d.id].cost, e = econ[d.id].co2;
+      const cOk = Number.isFinite(c) && c >= 0 && c <= 1000, eOk = Number.isFinite(e) && e >= 0 && e <= 3;
+      $('c-' + d.id).setAttribute('aria-invalid', String(!cOk));
+      $('e-' + d.id).setAttribute('aria-invalid', String(!eOk));
+      ok = ok && cOk && eOk;
+    });
+    const pi = $('carbonPrice'), p = Number(pi.value), pOk = pi.value !== '' && p >= 0 && p <= 1000;
+    pi.setAttribute('aria-invalid', String(!pOk));
+    if (pOk) carbonPrice = p;
+    ok = ok && pOk;
+    const msg = $('econMsg');
+    if (!ok) {
+      msg.className = 'msg bad';
+      msg.textContent = 'Enter variable costs from $0 to $1,000 per MWh, emissions from 0 to 3 tons per MWh, and an emissions price from $0 to $1,000 per ton.';
+      return false;
+    }
+    const r0 = ranksFor(false), r1 = ranksFor(true);
+    let mover = null;
+    DEF.filter(isDisp).forEach(d => { if (!mover || Math.abs(r1[d.id] - r0[d.id]) > Math.abs(r1[mover.id] - r0[mover.id])) mover = d; });
+    msg.className = 'msg ok';
+    msg.textContent = mover && r1[mover.id] !== r0[mover.id]
+      ? 'With emissions priced at $' + fmt(carbonPrice) + ' per ton, ' + mover.name + ' moves from ' + ord(r0[mover.id]) + ' to ' + ord(r1[mover.id]) + ' in the merit order. Emissions cost is ' + (carbonOn ? 'included in' : 'left out of') + ' dispatch.'
+      : 'At $' + fmt(carbonPrice) + ' per ton the merit order does not change. Raise the price or the emissions rates to see plants swap places.';
+    const rk = carbonOn ? r1 : r0;
+    DEF.forEach(d => {
+      const dc = $('dc-' + d.id), mo = $('mo-' + d.id);
+      if (d.role === 'battery') { dc.innerHTML = '<span class="muted">—</span>'; mo.innerHTML = '<span class="muted">Own rule</span>'; return; }
+      dc.innerHTML = '$' + dcOf(d.id, carbonOn).toFixed(2) + '<small></small>';
+      dc.lastChild.textContent = (carbonOn ? 'no CO₂ price $' + dcOf(d.id, false).toFixed(2) : 'with CO₂ $' + dcOf(d.id, true).toFixed(2));
+      mo.innerHTML = isDisp(d) ? '<span class="rank">' + rk[d.id] + '</span>' : '<span class="muted">Runs when available</span>';
+    });
+    $('supCHint').textContent = 'The same plants with the emissions price of $' + fmt(carbonPrice) + ' per ton of CO\u2082 added to each plant\u2019s cost. The two charts share a scale, so you can see which plants move. Dispatch follows this order while emissions cost is on.';
+    drawSupply();
+    return true;
+  }
+  function drawSupply() { drawSupplyChart('supply', false); drawSupplyChart('supply2', true); }
+  function drawSupplyChart(id, on) {
+    const c = $(id);
+    if (!c.clientWidth) return;
+    const [g, W, H] = fitCanvas(c);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), surface: css('--sunk') };
+    const padL = 12, padR = 64, padT = 22, padB = 28, pw = W - padL - padR, ph = H - padT - padB;
+    const plants = DEF.filter(d => d.role !== 'battery');
+    const total = plants.reduce((s, d) => s + d.cap, 0);
+    const curve = (on) => plants.map(d => ({ d, p: dcOf(d.id, on) })).sort((a, b) => a.p - b.p);
+    const act = curve(on), other = curve(!on);
+    let hi = Math.max(10, ...act.map(s => s.p), ...other.map(s => s.p)) * 1.12;
+    const stp = niceStep(hi / 4); hi = Math.ceil(hi / stp) * stp;
+    const x = (mw) => padL + mw / total * pw, y = (p) => padT + ph - p / hi * ph;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let v = 0; v <= hi + 1e-6; v += stp) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(padL + pw, y(v)); g.stroke();
+      g.fillStyle = v === 0 ? C.fg : C.muted; g.fillText('$' + fmt(v), padL + pw + 8, y(v));
+    }
+    let cum = 0;
+    g.font = '600 10.5px ' + css('--body'); g.textAlign = 'center'; g.textBaseline = 'bottom';
+    for (const s of act) {
+      const x0 = x(cum), x1 = x(cum + s.d.cap);
+      g.fillStyle = css('--' + s.d.col); g.globalAlpha = .85;
+      const top = Math.min(y(s.p), y(0) - 2);
+      g.fillRect(x0 + 1, top, x1 - x0 - 2, y(0) - top);
+      g.globalAlpha = 1;
+      if (x1 - x0 > 40) { g.fillStyle = C.fg; g.fillText(s.d.short, (x0 + x1) / 2, top - 4); }
+      cum += s.d.cap;
+    }
+    const vals = demand.filter(Number.isFinite);
+    if (vals.length === 24) {
+      g.setLineDash([2, 3]); g.strokeStyle = C.muted; g.fillStyle = C.muted; g.font = '500 11px ' + css('--body'); g.textBaseline = 'top';
+      for (const [v, lbl] of [[Math.min(...vals), 'Lowest demand'], [Math.max(...vals), 'Peak demand']]) {
+        const xx = x(Math.min(total, v));
+        g.beginPath(); g.moveTo(xx, padT); g.lineTo(xx, padT + ph); g.stroke();
+        g.textAlign = 'right'; g.fillText(lbl, xx - 4, padT - 16 < 0 ? 2 : padT - 18);
+      }
+    }
+    g.setLineDash([]);
+    g.fillStyle = C.muted; g.font = '500 11px ' + css('--mono'); g.textBaseline = 'top'; g.textAlign = 'center';
+    for (let v = 0; v <= total; v += 1000) g.fillText(fmt(v), Math.min(padL + pw - 16, Math.max(padL + 16, x(v))), padT + ph + 8);
+    g.textAlign = 'right'; g.fillText('MW', padL + pw + 56, padT + ph + 8);
+    g.textAlign = 'left';
+  }
+  function syncCarbon() {
+    for (const id of ['carbonSetup', 'carbonRun']) { $(id).setAttribute('aria-pressed', String(carbonOn)); $(id).textContent = carbonOn ? 'On' : 'Off'; }
+    $('carbonRunHint').textContent = 'Adds $' + fmt(carbonPrice) + ' per ton of CO₂ to each plant\u2019s cost when ranking plants. The price was set at the start.';
+  }
+  const DER_IN = [['roofN', 'roof', 'n', 0, 1000000], ['roofKw', 'roof', 'kw', 0, 1000], ['hbN', 'hb', 'n', 0, 1000000], ['hbKw', 'hb', 'kw', 0, 100], ['hbHrs', 'hb', 'hrs', 0.5, 12], ['drN', 'dr', 'n', 0, 100000], ['drKw', 'dr', 'kw', 0, 100000], ['drH', 'dr', 'maxH', 0.5, 12]];
+  function buildDER() {
+    for (const [id, k, f2] of DER_IN) {
+      const el = $(id); el.value = der[k][f2];
+      el.addEventListener('input', () => { der[k][f2] = el.value === '' ? NaN : +el.value; validate(); drawPreview(); });
+    }
+    for (const k of ['roof', 'hb', 'dr']) {
+      $(k + 'Setup').addEventListener('click', () => { der[k].on = !der[k].on; syncDER(); validate(); drawPreview(); });
+      $(k + 'Run').addEventListener('click', () => {
+        if (blackout || done) return;
+        der[k].on = !der[k].on;
+        if (k === 'hb' && der.hb.on && hbSoc > hbE()) hbSoc = hbE();
+        log({ roof: 'Rooftop solar', hb: 'Home batteries', dr: 'Demand response' }[k] + ' switched ' + (der[k].on ? 'on.' : 'off.'));
+        syncDER(); updateUI();
+      });
+    }
+  }
+  function validateDER() {
+    let ok = true;
+    for (const [id, k, f2, lo, hi] of DER_IN) {
+      const v = der[k][f2], good = Number.isFinite(v) && v >= lo && v <= hi;
+      $(id).setAttribute('aria-invalid', String(!good)); ok = ok && good;
+    }
+    const m = $('derMsg');
+    m.hidden = ok;
+    if (!ok) m.textContent = 'Check the highlighted policy values. Each must be a number within its allowed range.';
+    if (ok) {
+      const pk = Math.round(roofCap() * 0.85);
+      $('roofSum').textContent = fmt(Math.round(roofCap())) + ' MW of panels, up to ' + fmt(pk) + ' MW at midday on a clear day.' + (der.roof.kw > 25 ? ' That is far larger than a typical 5 to 10 kW home system.' : '');
+      $('hbSum').textContent = fmt(hbCap(), hbCap() < 10 ? 1 : 0) + ' MW and ' + fmt(hbE(), hbE() < 10 ? 1 : 0) + ' MWh in total. Charges 10:00 to 15:00 from rooftop solar (00:00 to 05:00 when rooftop solar is off) and discharges 17:00 to 21:00.';
+      $('drSum').textContent = 'Cuts ' + fmt(drMW()) + ' MW for up to ' + fmt(der.dr.maxH, der.dr.maxH % 1 ? 1 : 0) + ' hours in a row, then rests 2 hours. Called automatically when every gas peaker is running and the plants near full output, or when frequency falls below 59.9 Hz.';
+    }
+    return ok;
+  }
+  function syncDER() {
+    for (const k of ['roof', 'hb', 'dr']) {
+      for (const sfx of ['Setup', 'Run']) { const b = $(k + sfx); b.setAttribute('aria-pressed', String(der[k].on)); b.textContent = der[k].on ? 'On' : 'Off'; }
+      $(k + 'Row').classList.toggle('off', !der[k].on);
+    }
+  }
+  function syncClean() {
+    for (const id of ['cleanSetup', 'cleanRun']) { $(id).setAttribute('aria-pressed', String(cleanOnly)); $(id).textContent = cleanOnly ? 'On' : 'Off'; }
+  }
+  function syncCyber() {
+    const b = $('cyberBtn');
+    b.setAttribute('aria-pressed', String(cyber));
+    b.textContent = cyber ? 'End cyberattack' : 'Cyberattack on emitting plants';
+  }
+  const joinAnd = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  function hourRanges(hs) {
+    const out = [];
+    let s0 = hs[0], p = hs[0];
+    for (const h of hs.slice(1).concat([null])) {
+      if (h === p + 1) { p = h; continue; }
+      out.push(hl(s0) + '–' + hl(p + 1));
+      s0 = h; p = h;
+    }
+    return joinAnd(out);
+  }
+  function hourly() {
+    const v = [];
+    for (let h = 0; h < 24; h++) if (hourT[h] > 1e-9) v.push([h, Math.round(hourP[h] / hourT[h] / 1000 * 10000) / 10000]);
+    return v;
+  }
+  function updateSummary() {
+    const v = hourly();
+    if (!v.length) { ['avgK', 'maxK', 'minK'].forEach(id => { $(id).textContent = '—'; }); ['avgSub', 'maxAt', 'minAt'].forEach(id => { $(id).textContent = 'Starts when the day runs'; }); return; }
+    const totT = hourT.reduce((a, b) => a + b, 0), avg = hourP.reduce((a, b) => a + b, 0) / totT / 1000;
+    const nH = v.length;
+    $('avgK').textContent = '$' + avg.toFixed(4) + '/kWh';
+    $('avgSub').textContent = '$' + (avg * 1000).toFixed(2) + '/MWh, ' + (done ? 'over the full 24 hours' : 'over ' + nH + (nH === 1 ? ' hour' : ' hours') + ' so far');
+    const mx = Math.max(...v.map(x => x[1])), mn = Math.min(...v.map(x => x[1]));
+    const hMax = v.filter(x => x[1] === mx).map(x => x[0]), hMin = v.filter(x => x[1] === mn).map(x => x[0]);
+    $('maxK').textContent = '$' + mx.toFixed(4) + '/kWh';
+    $('maxAt').textContent = (hMax.length > 1 ? 'Hours ' : 'Hour ') + hourRanges(hMax);
+    $('minK').textContent = '$' + mn.toFixed(4) + '/kWh';
+    $('minAt').textContent = (hMin.length > 1 ? 'Hours ' : 'Hour ') + hourRanges(hMin);
+    const short = stats && stats.shortTime > 0;
+    $('priceNote').textContent = 'The system marginal cost is the dispatch cost of the last plant needed to meet demand' + (carbonOn || stats && stats.carbonTime > 0 ? ', including the emissions price while it is part of dispatch' : '') + '. Bars show each hour\u2019s average; the highest hours are red and the lowest are green.' + (short ? ' When demand exceeds supply, the price shown is the cost of the most expensive plant running; a real market would apply a scarcity price.' : '');
+  }
+  function drawPrice() { drawPriceOnly(); drawCO2(); }
+  function drawCO2() {
+    const c = $('co2h');
+    if (!c || !c.clientWidth || phase !== 'run') return;
+    const [g, W, H] = fitCanvas(c);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), bar: css('--coal'), bad: css('--bad'), ok: css('--ok') };
+    const padL = 12, padR = 72, padT = 24, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+    const v = []; for (let h = 0; h < 24; h++) if (hourT[h] > 1e-9) v.push([h, Math.round(hourCO2[h])]);
+    const mx = v.length ? Math.max(...v.map(x => x[1])) : 0, mn = v.length ? Math.min(...v.map(x => x[1])) : 0;
+    let hi = Math.max(100, mx * 1.15);
+    const stp = niceStep(hi / 4); hi = Math.ceil(hi / stp) * stp;
+    const y = (q) => padT + ph - q / hi * ph, bw = pw / 24;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let q = 0; q <= hi + 1e-9; q += stp) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(q)); g.lineTo(padL + pw, y(q)); g.stroke();
+      g.fillStyle = q === 0 ? C.fg : C.muted; g.fillText(fmt(q), padL + pw + 8, y(q));
+    }
+    const cur = Math.min(23, Math.floor(hourNow() - 1e-9));
+    for (const [h, q] of v) {
+      g.fillStyle = v.length > 1 && q === mx ? C.bad : v.length > 1 && q === mn ? C.ok : C.bar;
+      g.globalAlpha = !done && h === cur ? 0.45 : 1;
+      g.fillRect(padL + h * bw + bw * 0.14, y(q), bw * 0.72, y(0) - y(q));
+      g.globalAlpha = 1;
+    }
+    g.fillStyle = C.muted; g.textBaseline = 'top'; g.textAlign = 'center';
+    for (let h = 0; h <= 24; h += 3) g.fillText(hl(h), Math.min(padL + pw - 18, Math.max(padL + 18, padL + h * bw)), padT + ph + 8);
+    g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('t CO2', padL + pw + 68, 12);
+    g.textAlign = 'left';
+    if (v.length) {
+      const hMax = v.filter(x => x[1] === mx).map(x => x[0]), hMin = v.filter(x => x[1] === mn).map(x => x[0]);
+      $('co2Note').textContent = 'Tons of CO\u2082 from all plants in each hour' + (done ? '' : ', so far') + '. Highest: ' + fmt(mx) + ' t (' + (hMax.length > 1 ? 'hours ' : 'hour ') + hourRanges(hMax) + '). Lowest: ' + fmt(mn) + ' t (' + (hMin.length > 1 ? 'hours ' : 'hour ') + hourRanges(hMin) + ').';
+    }
+  }
+  function drawPriceOnly() {
+    const c = $('price');
+    if (!c.clientWidth || phase !== 'run') return;
+    const [g, W, H] = fitCanvas(c);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), accent: css('--accent'), bad: css('--bad'), ok: css('--ok') };
+    const padL = 12, padR = 72, padT = 24, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+    const v = hourly();
+    const mx = v.length ? Math.max(...v.map(x => x[1])) : 0, mn = v.length ? Math.min(...v.map(x => x[1])) : 0;
+    let hi = Math.max(0.01, mx * 1.15);
+    const stp = niceStep(hi / 4); hi = Math.ceil(hi / stp) * stp;
+    const y = (p) => padT + ph - p / hi * ph, bw = pw / 24;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let p = 0; p <= hi + 1e-9; p += stp) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(p)); g.lineTo(padL + pw, y(p)); g.stroke();
+      g.fillStyle = p === 0 ? C.fg : C.muted; g.fillText('$' + p.toFixed(stp < 0.01 ? 3 : 2), padL + pw + 8, y(p));
+    }
+    const cur = Math.min(23, Math.floor(hourNow() - 1e-9));
+    for (const [h, p] of v) {
+      g.fillStyle = v.length > 1 && p === mx ? C.bad : v.length > 1 && p === mn ? C.ok : C.accent;
+      g.globalAlpha = !done && h === cur ? 0.45 : 1;
+      g.fillRect(padL + h * bw + bw * 0.14, y(p), bw * 0.72, y(0) - y(p));
+      g.globalAlpha = 1;
+    }
+    g.fillStyle = C.muted; g.textBaseline = 'top'; g.textAlign = 'center';
+    for (let h = 0; h <= 24; h += 3) g.fillText(hl(h), Math.min(padL + pw - 18, Math.max(padL + 18, padL + h * bw)), padT + ph + 8);
+    g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('$/kWh', padL + pw + 68, 13);
+    g.textAlign = 'left';
+  }
+  function drawDayF() {
+    const c = $('dayf');
+    if (!c.clientWidth || !units.length || phase !== 'run') return;
+    const [g, W, H] = fitCanvas(c);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), ok: css('--ok'), warn: css('--warn'), bad: css('--bad'), accent: css('--accent') };
+    const padL = 12, padR = 64, padT = 14, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+    const D = dayLen(), x = (s) => padL + s / D * pw;
+    const pts = blackout || done ? dHist : dHist.concat([sample()]);
+    let maxDev = 0.1;
+    for (const p of pts) maxDev = Math.max(maxDev, Math.abs(p[1] - F0));
+    const half = Math.min(2.4, maxDev * 1.2);
+    const y = (v) => padT + ph / 2 - (v - F0) / half * (ph / 2);
+    g.fillStyle = C.bad; g.globalAlpha = .08;
+    for (const [a, b] of cyberWins.concat(cyber ? [[cyberStart, t]] : [])) g.fillRect(x(a), padT, Math.max(1, x(b) - x(a)), ph);
+    g.fillStyle = C.ok; g.globalAlpha = .12; g.fillRect(padL, y(60.05), pw, y(59.95) - y(60.05)); g.globalAlpha = 1;
+    const steps = [0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1];
+    const stp = steps.find(s => half / s <= 3) || 1;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let v = F0 - Math.floor(half / stp) * stp; v <= F0 + half + 1e-9; v += stp) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(padL + pw, y(v)); g.stroke();
+      g.fillStyle = Math.abs(v - F0) < 1e-6 ? C.fg : C.muted; g.fillText(v.toFixed(stp < 0.1 ? 2 : stp < 1 ? 1 : 0), padL + pw + 8, y(v));
+    }
+    g.setLineDash([5, 4]);
+    for (const [v, col] of [[59.5, C.bad], [60.5, C.warn], [57.8, C.bad], [61.8, C.bad]]) {
+      if (Math.abs(v - F0) > half) continue;
+      g.strokeStyle = col; g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(padL + pw, y(v)); g.stroke();
+    }
+    g.setLineDash([]);
+    g.fillStyle = C.muted; g.textBaseline = 'top'; g.textAlign = 'center';
+    for (let h = 0; h <= 24; h += 3) g.fillText(hl(h), Math.min(padL + pw - 18, Math.max(padL + 18, x(h * pace))), padT + ph + 8);
+    g.textAlign = 'left';
+    if (pts.length > 1) {
+      g.save(); g.beginPath(); g.rect(padL, padT, pw, ph); g.clip();
+      g.strokeStyle = C.accent; g.lineWidth = 1.5; g.lineJoin = 'round'; g.beginPath();
+      pts.forEach((p, j) => { const xx = x(p[0]), yy = y(p[1]); j ? g.lineTo(xx, yy) : g.moveTo(xx, yy); });
+      g.stroke(); g.restore();
+    }
+    g.strokeStyle = C.accent; g.globalAlpha = .5; g.lineWidth = 1; g.beginPath(); g.moveTo(x(t), padT); g.lineTo(x(t), padT + ph); g.stroke(); g.globalAlpha = 1;
+  }
+  function parsePaste(text) {
+    let parts = text.split(/[\n\r\t;]+/).map(s => s.trim()).filter(Boolean);
+    parts = parts.length === 1 ? parts[0].split(/[,\s]+/).filter(Boolean) : parts.flatMap(s => s.split(/\s+/));
+    return parts.map(s => Number(s.replace(/,/g, '').replace(/MW$/i, '')));
+  }
+
+  /* ---------- Simulation ---------- */
+  function sysInertia() { return units.reduce((s, u) => s + (u.on && u.kind === 'sync' ? u.H * u.cap : 0), 0) + GRIDS[grid].H; }
+  function liveLoad() { return gridDemand(hourNow()) * (1 - 0.05 * shedStages) * (1 + LOAD_D * (f - F0) / F0); }
+  function battRoom(b) {
+    const band = 0.08 * SOC_MAX;
+    return { ch: b.cap * Math.min(1, Math.max(0, (SOC_MAX - b.soc) / band)), dis: b.cap * Math.min(1, Math.max(0, b.soc / band)) };
+  }
+  function poolUnits() { return units.filter(u => u.on && (u.role === 'agc' || u.role === 'peaker')); }
+
+  function startUnit(u, auto) {
+    u.on = true; u.manualOff = false; u.P = 0; u.set = 0; u.starting = true; u.stopping = false; u.startT = t;
+    u.auto = auto; u.lowFor = 0;
+  }
+
+  function dispatch(dt, instant) {
+    const h = hourNow(), cf = cloudFactor();
+    const nuc = unit('nuclear'), sol = unit('solar'), win = unit('wind'), bat = unit('battery');
+    if (nuc.on) nuc.set = capOf(nuc);
+    const sAvail = solarAvail(h) * cf, wAvail = windAvail(h);
+    const loadNow = gridDemand(h) * (1 - 0.05 * shedStages);
+    const renew = (sol.on ? sAvail : 0) + (win.on ? wAvail : 0);
+    const preBatt = loadNow - (nuc.on ? nuc.P : 0) - renew + integ - (agcOn ? 1500 * (f - F0) : 0);
+    if (bat.on) {
+      // Discharge when the flexible plants near full output.
+      const flexCap = units.filter(u => (u.on && u.role === 'agc') || (u.role === 'peaker' && !u.manualOff)).reduce((s, u) => s + capOf(u), 0);
+      // Zero-emission output that customers cannot use while emitting plants sit at their minimum.
+      // Accounting rule: charging must be matched at every moment by zero-emission output.
+      cleanRoom = units.filter(u => u.on && u.co2 === 0 && u.role !== 'battery').reduce((s, u) => s + Math.max(0, u.P), 0);
+      let bs = 0;
+      if (preBatt > 0.88 * flexCap) bs = Math.min(bat.cap, preBatt - 0.88 * flexCap);
+      else if (preBatt < 0.65 * flexCap) bs = -Math.min(bat.cap, 0.65 * flexCap - preBatt);
+      if (cleanOnly && bs < 0) bs = Math.max(bs, -cleanRoom);
+      bs = Math.max(-battRoom(bat).ch, Math.min(battRoom(bat).dis, bs));
+      bat.set = instant ? bs : bat.set + Math.max(-20 * dt, Math.min(20 * dt, bs - bat.set));
+    }
+    let required = preBatt - (bat.on ? bat.set : 0);
+    if (agcOn || instant) {
+      // Commit peakers one at a time, cheapest first, when the online plants near full output.
+      const pks = units.filter(u => u.role === 'peaker').sort((a, b) => dispCost(a) - dispCost(b));
+      const committed = () => units.filter(u => u.on && !u.stopping && (u.role === 'agc' || u.role === 'peaker')).reduce((s, u) => s + capOf(u), 0);
+      if (!instant) pkCool -= dt;
+      if (instant || pkCool <= 0) {
+        const next = pks.find(u => !u.on && !u.manualOff);
+        if (next && required > 0.92 * committed()) {
+          if (instant) { next.on = true; next.auto = true; next.lowFor = 0; }
+          else { startUnit(next, true); pkCool = 8; log(next.name + ' started automatically as the online plants neared full output.'); }
+        }
+      }
+      if (!instant) {
+        const autos = pks.filter(u => u.on && u.auto && !u.stopping);
+        const last = autos[autos.length - 1];
+        if (last) {
+          last.lowFor = required < 0.75 * (committed() - capOf(last)) ? last.lowFor + dt : 0;
+          if (last.lowFor > 20) { last.stopping = true; log(last.name + ' ramping down as demand falls.'); }
+        }
+        for (const u of pks) if (u.on && u.stopping && u.P < 3) {
+          u.on = false; u.P = 0; u.set = 0; u.starting = false; u.stopping = false; u.auto = false;
+          log(u.name + ' shut down automatically.');
+        }
+        if (der.dr.on && !drActive && t >= drReady) {
+          const allPk = pks.every(u => (u.on && !u.stopping) || u.manualOff);
+          if ((allPk && required > 0.95 * committed()) || f < 59.9) callDR('automatically as the plants ran short of spare capacity');
+        }
+      }
+    }
+    const pl = poolUnits(), act = pl.filter(u => !u.stopping);
+    const minSum = act.reduce((s, u) => s + minOf(u), 0);
+    let curt = 0;
+    if (required < minSum) { curt = Math.min(renew, minSum - required); required += curt; }
+    const k = renew > 0 ? 1 - curt / renew : 1;
+    if (sol.on) sol.set = sAvail * k;
+    if (win.on) win.set = wAvail * k;
+    // Economic dispatch: every online plant at its minimum, then cheapest first.
+    const order = act.slice().sort((a, b) => dispCost(a) - dispCost(b));
+    const tgt = {};
+    for (const u of pl) tgt[u.id] = u.stopping ? 0 : minOf(u);
+    let rem = required - minSum;
+    marginal = null;
+    for (const u of order) {
+      const add = Math.max(0, Math.min(rem, capOf(u) - minOf(u)));
+      tgt[u.id] += add; rem -= add;
+      if (add > 0.5) marginal = u;
+    }
+    if (rem > 1) marginal = 'short';
+    else if (!marginal) marginal = 'min';
+    if (agcOn || instant) {
+      if (instant) { for (const u of pl) { u.set = tgt[u.id]; u.P = tgt[u.id]; } }
+      else {
+        // Move each plant toward its economic target within ramp limits, then cover any gap with plants that still have ramp room.
+        const next = {};
+        for (const u of pl) next[u.id] = u.set + Math.max(-u.ramp * dt, Math.min(u.ramp * dt, tgt[u.id] - u.set));
+        let gap = required - pl.reduce((s, u) => s + next[u.id], 0);
+        const seq = gap > 0 ? order : order.slice().reverse();
+        for (const u of seq) {
+          if (Math.abs(gap) < 1e-6) break;
+          const lo = Math.max(minOf(u), u.set - u.ramp * dt), hi = Math.min(capOf(u), u.set + u.ramp * dt);
+          if (gap > 0) { const a = Math.max(0, Math.min(hi - next[u.id], gap)); next[u.id] += a; gap -= a; }
+          else { const a = Math.max(0, Math.min(next[u.id] - lo, -gap)); next[u.id] -= a; gap += a; }
+        }
+        for (const u of pl) u.set = next[u.id];
+      }
+    }
+  }
+
+  function step(dt) {
+    if (blackout || done) return;
+    t += dt;
+    updateDER(dt);
+    dispatch(dt, false);
+    const df = f - F0;
+    for (const u of units) {
+      if (!u.on) continue;
+      let lo = 0, hi = capOf(u);
+      if (u.role === 'battery') { const r = battRoom(u); lo = -r.ch; hi = r.dis; }
+      if (u.gov) {
+        const target = Math.min(hi, Math.max(lo, u.set - (deadband(df, u.gov.db ?? DB) / F0) / u.gov.R * u.cap));
+        u.P += (target - u.P) * Math.min(1, dt / u.gov.tau);
+      } else {
+        const tg = Math.min(hi, Math.max(lo, u.set));
+        u.P += Math.max(-u.ramp * dt, Math.min(u.ramp * dt, tg - u.P));
+      }
+      if (u.starting && t - u.startT > 3 && Math.abs(u.P - u.set) < 5) u.starting = false;
+      if (u.role === 'battery') { u.soc = Math.min(SOC_MAX, Math.max(0, u.soc - u.P * dt / pace)); if (u.P < 0) { const e = -u.P * dt / pace; stats.battIn += e; stats.battMatched += Math.min(-u.P, cleanRoom) * dt / pace; stats.battMargCO2 += e * (marginal && marginal.co2 !== undefined ? marginal.co2 : 0); } }
+      if (u.P > 0) { const e = u.P * dt / pace; u.energy += e; u.usd += e * u.cost; u.co2t += e * u.co2; stats.usd += e * u.cost; stats.co2 += e * u.co2; hourCO2[Math.min(23, Math.floor(hourNow() - 1e-9))] += e * u.co2; }
+    }
+    const g = GRIDS[grid];
+    // Neighbors help at once, then their own controls pull the help back over a few minutes.
+    extPrim += (-g.beta * deadband(df, DB) - extPrim) * Math.min(1, dt / 4);
+    extWash += (extPrim - extWash) * Math.min(1, dt / 90);
+    extP = extPrim - extWash;
+    const gen = units.reduce((s, u) => s + (u.on ? u.P : 0), 0) + extP;
+    const load = liveLoad();
+    const dfdt = F0 / (2 * Math.max(300, sysInertia())) * (gen - load);
+    f += dfdt * dt; rocof = dfdt;
+    if (agcOn) {
+      const pl = poolUnits();
+      const beta = units.reduce((s, u) => s + (u.on && u.gov && u.kind === 'sync' ? u.cap / (u.gov.R * F0) : 0), 0) + g.beta + 1;
+      const pCap = pl.reduce((s, u) => s + capOf(u), 0), pSet = pl.reduce((s, u) => s + u.set, 0), pMin = pl.reduce((s, u) => s + (u.stopping ? 0 : minOf(u)), 0);
+      const sat = df < 0 ? pSet >= pCap - 1 : pSet <= pMin + 1;
+      if (!sat) integ = Math.max(-800, Math.min(800, integ - beta * df / AGC_T * dt));
+    }
+    if (nadir === null || Math.abs(f - F0) > Math.abs(nadir - F0)) nadir = f;
+    stats.fmin = Math.min(stats.fmin, f); stats.fmax = Math.max(stats.fmax, f);
+    stats.servedMWh += load * dt / pace;
+    {
+      const cs = classNow(), sv = cs[0] + cs[1] + cs[2], pr = marginalPrice(), gross = sv > 0 ? (sv + cs[3]) / sv : 1;
+      const cr = units.reduce((a, u) => a + (u.on && u.P > 0 ? u.P * u.cost : 0), 0), er = units.reduce((a, u) => a + (u.on && u.P > 0 ? u.P * u.co2 : 0), 0);
+      for (let c = 0; c < 3; c++) {
+        const w = sv > 0 ? cs[c] / sv : 0, e = cs[c] * dt / pace;
+        clsAcc.mwh[c] += e; clsAcc.mc[c] += e * gross * pr; clsAcc.cost[c] += cr * w * dt / pace; clsAcc.co2[c] += er * w * dt / pace;
+      }
+      if (load > clsAcc.peak) { clsAcc.peak = load; clsAcc.peakT = t; clsAcc.atPeak = cs.slice(0, 3); }
+    }
+    if (carbonOn) stats.carbonTime += dt;
+    { const hr = Math.min(23, Math.floor(hourNow() - 1e-9)), pr = marginalPrice(); hourP[hr] += pr * dt; hourT[hr] += dt; if (marginal === 'short') stats.shortTime += dt; }
+    stats.shedMWh += gridDemand(hourNow()) * 0.05 * shedStages * dt / pace;
+    while (shedStages < UFLS.length && f < UFLS[shedStages]) {
+      shedStages++;
+      stats.shedEvents++;
+      log('Under-frequency relays shed ' + fmt(gridDemand(hourNow()) * 0.05) + ' MW of customers at ' + UFLS[shedStages - 1].toFixed(1) + ' Hz (stage ' + shedStages + ').');
+    }
+    if (f < 57.8 || f > 61.8) {
+      const low = f < 57.8;
+      blackout = true;
+      units.forEach(u => { u.on = false; u.P = 0; u.starting = false; });
+      $('blackoutMsg').textContent = 'At ' + clock(t) + ', frequency ' + (low ? 'fell below 57.8 Hz' : 'rose above 61.8 Hz') + '. Generators tripped to protect themselves and the system collapsed.';
+      $('blackout').hidden = false;
+      log('Blackout: frequency ' + (low ? 'fell below 57.8 Hz.' : 'rose above 61.8 Hz.'));
+      renderPlants();
+    }
+    fAcc += dt; dAcc += dt;
+    if (fAcc >= FS) { fAcc = 0; fHist.push([t, f]); while (fHist.length && fHist[0][0] < t - FWIN) fHist.shift(); }
+    if (dAcc >= dStep()) { dAcc = 0; dHist.push(sample()); }
+    if (t >= dayLen()) { done = true; running = false; finishDay(); }
+  }
+  const sample = () => [t, f, units.map(u => u.on ? u.P : 0), extP, liveLoad(), classNow()];
+  function classNow() {
+    const h = hourNow(), sh = classShareAt(h), gross = Math.max(0, (schedLoad(h) + spike) / (1 + LOSS));
+    const base = sh.map(q => q * gross), net = base.slice();
+    net[0] -= roofNow() + hbP;
+    const cb = base[1] + base[2];
+    if (cb > 0) { net[1] -= drP * base[1] / cb; net[2] -= drP * base[2] / cb; }
+    const gd = gridDemand(h), ll = liveLoad(), k = gd > 0 ? ll / gd : 0;
+    const srv = net.map(v => Math.max(0, v) * k);
+    return srv.concat([Math.max(0, ll - srv[0] - srv[1] - srv[2])]);
+  }
+
+  function startDay() {
+    units = DEF.map(d => ({ ...d, on: d.role !== 'peaker', auto: false, lowFor: 0, P: 0, set: 0, starting: false, startT: 0, manualOff: false, soc: d.role === 'battery' ? SOC_MAX / 2 : 0, energy: 0, cost: econ[d.id].cost, co2: econ[d.id].co2, usd: 0, co2t: 0, stopping: false }));
+    f = F0; t = 0; shedStages = 0; extP = 0; extPrim = 0; extWash = 0; integ = 0; spike = 0; fHist = []; dHist = []; events = [];
+    cloud = null; blackout = false; done = false; nadir = null; rocof = 0; fAcc = 0; dAcc = 0;
+    peakerAuto = false; peakerLowFor = 0; agcOn = true; pkCool = 0; cyber = false; cyberWins = [];
+    hourP = new Array(24).fill(0); hourT = new Array(24).fill(0); hourCO2 = new Array(24).fill(0);
+    stats = { fmin: F0, fmax: F0, servedMWh: 0, shedMWh: 0, shedEvents: 0, usd: 0, co2: 0, carbonTime: 0, battIn: 0, battMatched: 0, battMargCO2: 0, shortTime: 0, roofMWh: 0, hbOut: 0, drMWh: 0, drCalls: 0 };
+    hbP = 0; hbSoc = hbE() / 2; drP = 0; drActive = false; drStart = 0; drReady = 0;
+    MIXC = null; clsAcc = newClsAcc(); clsCmp = null;
+    const nuc = unit('nuclear'); nuc.P = nuc.set = nuc.cap;
+    dispatch(0, true);
+    units.forEach(u => { if (u.on && u.role !== 'agc' && u.role !== 'peaker') u.P = u.set; });
+    dHist.push(sample());
+    $('agcBtn').setAttribute('aria-pressed', 'true'); $('agcBtn').textContent = 'On';
+    syncCarbon(); syncClean(); syncCyber(); syncDER();
+    $('blackout').hidden = true; $('dayEnd').hidden = true; $('sumActions').hidden = true; $('log').innerHTML = '';
+    $('sumLede').textContent = 'Figures so far. They update as the day runs and are final at 24:00.';
+    log('Day starts at 00:00 with ' + fmt(gridDemand(0)) + ' MW of demand on the grid. Emissions cost is ' + (carbonOn ? 'included in' : 'left out of') + ' dispatch, at $' + fmt(carbonPrice) + ' per ton. Battery charging ' + (cleanOnly ? 'must be matched by zero-emission output.' : 'has no matching rule.') + ' Behind the meter: ' + ['roof', 'hb', 'dr'].filter(k => der[k].on).map(k => ({ roof: 'rooftop solar', hb: 'home batteries', dr: 'demand response' })[k]).join(', ').replace(/^$/, 'nothing switched on') + '.');
+    renderPlants(); renderLegend();
+    running = true; $('playBtn').textContent = 'Pause'; $('playBtn').disabled = false;
+    updateUI(); drawMix(); drawDayF(); drawPrice(); drawCls(); drawClsCost();
+  }
+
+  function finishDay() {
+    log('Day complete at 24:00.');
+    const total = units.reduce((s, u) => s + u.energy, 0) || 1;
+    const renew = unit('solar').energy + unit('wind').energy;
+    const ecost = stats.co2 * carbonPrice;
+    const share = stats.carbonTime / dayLen();
+    const mode = share > 0.99 ? 'on' : share < 0.01 ? 'off' : 'mixed';
+    const modeTxt = { on: 'included in dispatch all day', off: 'left out of dispatch all day', mixed: 'included in dispatch for ' + Math.round(share * 100) + '% of the day' };
+    $('sumLede').textContent = fmt(Math.round(stats.servedMWh)) + ' MWh delivered to customers, with emissions cost ' + modeTxt[mode] + '. Solar and wind supplied ' + Math.round(renew / total * 100) + '% of generation.';
+    const cells = [
+      ['Fuel, operating and emissions cost', usd(stats.usd + ecost)],
+      ['Average cost per MWh', '$' + (stats.usd / total).toFixed(2)],
+      ['CO₂ per MWh', (stats.co2 / total).toFixed(3) + ' t'],
+      ['Lowest frequency', stats.fmin.toFixed(3) + ' Hz'],
+      ['Highest frequency', stats.fmax.toFixed(3) + ' Hz'],
+      ['Customer energy shed', fmt(Math.round(stats.shedMWh)) + ' MWh'],
+      ['Battery charge at 24:00', Math.round(unit('battery').soc / SOC_MAX * 100) + '%'],
+      ['Energy stored by the battery', fmt(Math.round(stats.battIn)) + ' MWh'],
+      ['CO₂ from plants that physically supplied charging', fmt(Math.round(stats.battMargCO2)) + ' t'],
+      ['Rooftop solar used on site', der.roof.on || stats.roofMWh > 0 ? fmt(Math.round(stats.roofMWh)) + ' MWh' : 'Off'],
+      ['Home battery discharge', der.hb.on || stats.hbOut > 0 ? fmt(Math.round(stats.hbOut)) + ' MWh' : 'Off'],
+      ['Demand response', der.dr.on || stats.drCalls ? fmt(Math.round(stats.drMWh)) + ' MWh in ' + stats.drCalls + (stats.drCalls === 1 ? ' call' : ' calls') : 'Off'],
+    ];
+    $('sumStats').innerHTML = '';
+    for (const [k, v] of cells) {
+      const d = document.createElement('div'); d.className = 'stat';
+      d.innerHTML = '<div class="label"></div><div class="v"></div>';
+      d.children[0].textContent = k; d.children[1].textContent = v;
+      $('sumStats').appendChild(d);
+    }
+    const res = { mode, usd: stats.usd, co2: stats.co2, all: stats.usd + ecost, key: demand.join(',') + '|' + demandSrc + dayType + LP.types.map(tp => cnt(tp.id)).join(',') + '|' + DEF.map(d => econ[d.id].cost + ':' + econ[d.id].co2).join(',') + '|' + carbonPrice };
+    const cmp = $('cmp');
+    if (prevRun && prevRun.key === res.key) {
+      const pct = (a, b) => { const v = (a / b - 1) * 100; return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%'; };
+      cmp.textContent = 'Compared with your previous run of this day (emissions cost ' + modeTxt[prevRun.mode] + '): CO₂ ' + pct(res.co2, prevRun.co2) + ', fuel and operating cost ' + pct(res.usd, prevRun.usd) + ', fuel, operating and emissions cost ' + pct(res.all, prevRun.all) + '.';
+      cmp.hidden = false;
+    } else {
+      cmp.textContent = 'Run the same day again with emissions cost switched the other way to compare the results here.';
+      cmp.hidden = false;
+    }
+    clsCmp = prevRun && prevRun.key === res.key ? prevClsSaved : null; prevClsSaved = clsRows();
+    prevRun = res;
+    const box = $('energy'); box.innerHTML = '';
+    const head = document.createElement('div'); head.className = 'erow head';
+    head.innerHTML = '<span>Plant</span><span></span><span class="v">Energy</span><span class="pct">Share</span><span class="co">CO₂</span>';
+    box.appendChild(head);
+    const mx = Math.max(...units.map(u => u.energy), 1);
+    [...units].sort((a, b) => b.energy - a.energy).forEach(u => {
+      const r = document.createElement('div'); r.className = 'erow';
+      r.innerHTML = '<span class="nm"><span class="dot"></span><span></span></span><div class="bar"><i></i></div><span class="v"></span><span class="pct"></span><span class="co"></span>';
+      r.querySelector('.dot').style.background = 'var(--' + u.col + ')';
+      r.querySelector('.nm span:last-child').textContent = u.short;
+      const b = r.querySelector('.bar i'); b.style.width = (u.energy / mx * 100) + '%'; b.style.background = 'var(--' + u.col + ')';
+      r.querySelector('.v').textContent = fmt(Math.round(u.energy)) + ' MWh';
+      r.querySelector('.pct').textContent = Math.round(u.energy / total * 100) + '%';
+      r.querySelector('.co').textContent = fmt(Math.round(u.co2t)) + ' t';
+      box.appendChild(r);
+    });
+    $('dayEnd').hidden = false; $('sumActions').hidden = false;
+    updateSummary(); drawPrice(); drawDayF(); updateCls(); drawCls(); drawClsCost();
+    $('playBtn').textContent = 'Day complete'; $('playBtn').disabled = true;
+    updatePlants();
+    $('summary').scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function log(text) {
+    events.push(t);
+    const li = document.createElement('li');
+    li.innerHTML = '<time></time><span></span>';
+    li.firstChild.textContent = clock(t);
+    li.lastChild.textContent = text;
+    $('log').prepend(li);
+    nadir = f;
+  }
+
+  /* ---------- Plants ---------- */
+  function renderPlants() {
+    const box = $('plants');
+    box.innerHTML = '';
+    units.forEach(u => {
+      const el = document.createElement('article');
+      el.className = 'panel plant';
+      el.innerHTML =
+        '<div class="plant-head"><div class="plant-name"><span class="dot" style="background:var(--' + u.col + ')"></span><span></span></div><span class="status"></span></div>' +
+        '<div class="mw"><span class="p">0</span> <small>/ ' + fmt(u.cap) + ' MW</small></div>' +
+        '<div class="bar' + (u.role === 'battery' ? ' center' : '') + '"><i style="background:var(--' + u.col + ')"></i></div>' +
+        '<dl class="meta"><dt>Inertia</dt><dd class="h"></dd><dt>Frequency response</dt><dd></dd><dt class="xl"></dt><dd class="xv"></dd><dt>Dispatch cost</dt><dd class="dcv"></dd><dt>Merit order</dt><dd class="mo"></dd></dl>' +
+        '<button class="btn" type="button"></button>';
+      el.querySelector('.plant-name span:last-child').textContent = u.name;
+      el.querySelector('.h').textContent = u.kind === 'sync' ? fmt(u.H * u.cap) + ' MW·s' : 'None (inverter)';
+      el.querySelector('.meta dd:nth-of-type(2)').textContent = u.resp;
+      el.querySelector('.xl').textContent = u.role === 'battery' ? 'Charge' : u.role === 'solar' || u.role === 'wind' ? 'Available now' : u.role === 'peaker' ? 'Dispatch' : 'Target';
+      el.querySelector('button').addEventListener('click', () => toggle(u));
+      box.appendChild(el);
+      u.el = el;
+    });
+    updatePlants();
+  }
+  function toggle(u) {
+    if (blackout || done) return;
+    if (u.on) {
+      const lostP = u.P, lostH = u.kind === 'sync' ? u.H * u.cap : 0;
+      u.on = false; u.P = 0; u.set = 0; u.starting = false; u.stopping = false; u.manualOff = true;
+      u.auto = false;
+      log(u.name + ' tripped offline: lost ' + fmt(Math.abs(lostP)) + ' MW' + (lostP < 0 ? ' of charging' : '') + (lostH ? ' and ' + fmt(lostH) + ' MW·s of inertia.' : ', no inertia lost.'));
+    } else {
+      startUnit(u, false);
+      log(u.name + ' started' + (u.kind === 'sync' ? ', adding ' + fmt(u.H * u.cap) + ' MW·s of inertia.' : '.'));
+    }
+    updatePlants();
+  }
+  function updatePlants() {
+    const h = hourNow(), rk = ranksFor(carbonOn);
+    units.forEach(u => {
+      const el = u.el; if (!el) return;
+      el.classList.toggle('off', !u.on);
+      const st = el.querySelector('.status');
+      const standby = !u.on && u.role === 'peaker' && !u.manualOff && !blackout;
+      st.className = 'status ' + (!u.on ? 'offl' : u.starting ? 'start' : 'on');
+      st.textContent = !u.on ? (standby ? 'Standby' : 'Offline') : u.starting ? 'Starting' : 'Online';
+      el.querySelector('.p').textContent = fmt(u.P);
+      el.querySelector('.mw small').textContent = '/ ' + fmt(capOf(u)) + ' MW' + (capOf(u) < u.cap ? ' during attack' : '');
+      const bar = el.querySelector('.bar i');
+      if (u.role === 'battery') {
+        const w = Math.abs(u.P) / u.cap * 50;
+        bar.style.width = w + '%'; bar.style.left = (u.P >= 0 ? 50 : 50 - w) + '%';
+      } else bar.style.width = Math.max(0, u.P / u.cap * 100) + '%';
+      const xv = el.querySelector('.xv');
+      if (u.role === 'battery') xv.textContent = Math.round(u.soc / SOC_MAX * 100) + '%' + (cleanOnly ? ' · zero-emission output ' + fmt(cleanRoom) + ' MW' : '');
+      else if (u.role === 'solar') xv.textContent = fmt(solarAvail(h) * (cloud === null ? 1 : cloudFactor())) + ' MW';
+      else if (u.role === 'wind') xv.textContent = fmt(windAvail(h)) + ' MW';
+      else if (u.role === 'peaker') xv.textContent = u.on ? (u.auto ? 'Started automatically' : 'Started by you') : u.manualOff ? 'Held offline' : 'Starts when needed';
+      else xv.textContent = u.on ? fmt(u.set) + ' MW' : '—';
+      el.querySelector('.dcv').textContent = u.role === 'battery' ? '—' : '$' + dispCost(u).toFixed(0) + '/MWh';
+      el.querySelector('.mo').textContent = isDisp(u) ? ord(rk[u.id]) + ' of ' + Object.keys(rk).length : u.role === 'battery' ? 'Own rule' : 'Runs when available';
+      const b = el.querySelector('button');
+      b.textContent = u.on ? 'Trip offline' : 'Start up';
+      b.classList.toggle('trip', u.on);
+      b.disabled = blackout || done;
+    });
+  }
+
+  /* ---------- Readouts ---------- */
+  function band(fr) {
+    if (Math.abs(fr - F0) <= 0.05) return ['ok', 'Normal'];
+    if (fr < 59.5) return ['bad', 'Load shedding range'];
+    if (fr > 60.5) return ['bad', 'High frequency'];
+    return ['warn', fr < F0 ? 'Below normal' : 'Above normal'];
+  }
+  function updateUI() {
+    const [cls, txt] = band(f);
+    const fv = $('fVal');
+    fv.firstChild.nodeValue = f.toFixed(3);
+    fv.style.color = 'var(--' + cls + ')';
+    const chip = $('fChip'); chip.className = 'chip ' + cls; chip.textContent = blackout ? 'Blackout' : done ? 'Day complete' : txt;
+    $('clock').textContent = clock(t);
+    $('progress').style.width = (t / dayLen() * 100) + '%';
+    const h = hourNow();
+    $('dNow').textContent = fmt(gridDemand(h)) + ' MW';
+    const nh = Math.min(24, Math.floor(h) + 1);
+    const btm = schedLoad(h) + spike - gridDemand(h);
+    $('dNext').textContent = done ? 'Day complete' : btm > 0.5 ? 'Customers use ' + fmt(schedLoad(h) + spike) + '; ' + fmt(btm) + ' met behind the meter' : 'Heading to ' + fmt(schedLoad(nh) + spike) + ' at ' + hl(nh);
+    $('rocof').textContent = (rocof >= 0 ? '+' : '−') + Math.abs(rocof).toFixed(3);
+    $('nadir').textContent = nadir === null || Math.abs(nadir - F0) < 0.0005 ? '—' : nadir.toFixed(3) + ' Hz';
+    const shedMW = gridDemand(h) * 0.05 * shedStages;
+    $('shed').textContent = fmt(shedMW) + ' MW';
+    $('shed').style.color = shedStages ? 'var(--bad)' : '';
+    $('shedSub').textContent = shedStages ? shedStages + ' of 4 stages operated' : 'No relays operated';
+    $('restoreBtn').disabled = !(shedStages && !blackout && !done && Math.abs(f - F0) < 0.1);
+    const gen = units.reduce((s, u) => s + (u.on ? u.P : 0), 0), load = liveLoad(), imb = gen + extP - load;
+    $('genVal').textContent = fmt(gen);
+    $('loadVal').textContent = fmt(load);
+    $('imbVal').textContent = (imb >= 0 ? '+' : '−') + fmt(Math.abs(imb));
+    $('extVal').textContent = (extP >= 0 ? '+' : '−') + fmt(Math.abs(extP));
+    { const pr = marginalPrice();
+      $('mPrice').textContent = '$' + (pr / 1000).toFixed(4) + '/kWh';
+      $('mBy').textContent = '$' + pr.toFixed(2) + '/MWh, ' + (marginal === 'short' ? 'not enough capacity' : marginal === 'min' || !marginal ? 'surplus zero-emission output' : 'set by ' + marginal.short); }
+    updateSummary();
+    $('roofVal').textContent = der.roof.on ? fmt(roofNow()) + ' MW' : 'off';
+    $('hbVal').textContent = der.hb.on ? (hbP >= 0 ? fmt(hbP) + ' MW out' : fmt(-hbP) + ' MW charging') + ', ' + Math.round(hbSoc / Math.max(1e-9, hbE()) * 100) + '% full' : 'off';
+    $('drVal').textContent = !der.dr.on ? 'off' : drActive ? fmt(drP) + ' MW, ends ' + clock(drStart + der.dr.maxH * pace) : t < drReady ? 'resting until ' + clock(drReady) : 'ready';
+    $('drCall').disabled = !der.dr.on || drActive || t < drReady || blackout || done;
+    $('drHint').textContent = !der.dr.on ? 'Demand response is off.' : drActive ? 'Businesses are cutting ' + fmt(drMW()) + ' MW.' : t < drReady ? 'Businesses are resting until ' + clock(drReady) + '.' : 'Ready. It is called automatically when the plants run short, or you can call it now.';
+    const costRate = units.reduce((s, u) => s + (u.on && u.P > 0 ? u.P * u.cost : 0), 0);
+    const co2Rate = units.reduce((s, u) => s + (u.on && u.P > 0 ? u.P * u.co2 : 0), 0);
+    $('cUsd').textContent = usd(stats.usd); $('cRate').textContent = usd(costRate) + ' per hour now';
+    $('co2Tot').textContent = fmt(Math.round(stats.co2)) + ' t'; $('co2Rate').textContent = fmt(Math.round(co2Rate)) + ' t per hour now';
+    $('ecUsd').textContent = usd(stats.co2 * carbonPrice);
+    $('ecSub').textContent = 'At $' + fmt(carbonPrice) + '/t, ' + (carbonOn ? 'included in dispatch' : 'not in dispatch');
+    updatePlants();
+    updateLegend();
+    updateCls();
+  }
+
+  /* ---------- Rate classes ---------- */
+  function clsRows() {
+    const A = clsAcc, sumE = A.mwh[0] + A.mwh[1] + A.mwh[2], sumP = A.atPeak[0] + A.atPeak[1] + A.atPeak[2], T = stats ? stats.usd : 0;
+    return CLS.map(([c, nm, col, sh], i) => {
+      const n = LP.types.filter(tp => tp.cls === c).reduce((a, tp) => a + cnt(tp.id), 0), e = A.mwh[i], kwh = e * 1000;
+      return { c, nm, col, sh, n, e, eS: sumE ? e / sumE : 0, pk: A.atPeak[i], pS: sumP ? A.atPeak[i] / sumP : 0,
+        mc: kwh > 1 ? A.mc[i] / kwh : null, eK: sumE > 0.001 ? T / (sumE * 1000) : null, pK: kwh > 1 && sumP ? T * A.atPeak[i] / sumP / kwh : null,
+        hK: kwh > 1 ? A.cost[i] / kwh : null, co2: A.co2[i], co2K: e > 0.001 ? A.co2[i] / e : null };
+    });
+  }
+  const kd = (v) => v === null || !Number.isFinite(v) ? '—' : '$' + v.toFixed(4);
+  function updateCls() {
+    if (!clsAcc || phase !== 'run') return;
+    const cs = classNow();
+    $('clsKey').innerHTML = CLS.map(([, nm, col], i) => '<span><i class="sw-box" style="background:var(--' + col + ')"></i> ' + nm + ' <b>' + fmt(cs[i]) + '</b> MW</span>').join('') + '<span><i class="sw-box" style="background:var(--closs)"></i> Losses <b>' + fmt(cs[3]) + '</b> MW</span>';
+    const rows = clsRows(), tot = rows.reduce((a, r) => a + r.n, 0), sumE = rows.reduce((a, r) => a + r.e, 0), sumP = rows.reduce((a, r) => a + r.pk, 0), sumC = rows.reduce((a, r) => a + r.co2, 0);
+    const vs = (r, i) => {
+      if (!done || !clsCmp) return '<span class="muted">—</span>';
+      const p = clsCmp[i], d = (a, b) => b ? ((a / b - 1) * 100 >= 0 ? '+' : '−') + Math.abs((a / b - 1) * 100).toFixed(1) + '%' : '—';
+      return 'CO₂ ' + d(r.co2, p.co2) + '<small>cost/kWh by hour ' + d(r.hK, p.hK) + '</small>';
+    };
+    $('clsBody').innerHTML = rows.map((r, i) => '<tr><td><span class="pn"><span class="dot" style="background:var(--' + r.col + ')"></span>' + r.nm.replace('&', '&amp;') + '</span></td>' +
+      '<td>' + fmt(r.n) + '<small>' + pctTxt(tot ? r.n / tot : 0) + ' of customers</small></td>' +
+      '<td>' + fmt(Math.round(r.e)) + ' MWh<small>' + (r.eS * 100).toFixed(1) + '% of energy</small></td>' +
+      '<td>' + fmt(r.pk) + ' MW<small>' + (r.pS * 100).toFixed(1) + '% of peak</small></td>' +
+      '<td>' + kd(r.mc) + '</td><td>' + kd(r.eK) + '</td><td>' + kd(r.pK) + '</td><td>' + kd(r.hK) + '</td>' +
+      '<td>' + fmt(Math.round(r.co2)) + ' t<small>' + usd(r.co2 * carbonPrice) + ' at $' + fmt(carbonPrice) + '/t</small></td>' +
+      '<td>' + (r.co2K === null ? '—' : (r.co2K).toFixed(3) + ' kg') + '</td><td>' + vs(r, i) + '</td></tr>').join('') +
+      '<tr class="cls-row"><td>All customers</td><td>' + fmt(tot) + '</td><td>' + fmt(Math.round(sumE)) + ' MWh</td><td>' + fmt(sumP) + ' MW</td><td>' + kd(sumE > 0.001 ? rows.reduce((a, r) => a + (r.mc || 0) * r.e, 0) / sumE : null) + '</td><td>' + kd(rows[0].eK) + '</td><td>' + kd(rows[0].eK) + '</td><td>' + kd(sumE > 0.001 ? clsAcc.cost.reduce((a, b) => a + b, 0) / (sumE * 1000) : null) + '</td><td>' + fmt(Math.round(sumC)) + ' t</td><td>' + (sumE > 0.001 ? (sumC / sumE).toFixed(3) + ' kg' : '—') + '</td><td></td></tr>';
+    $('clsLede').textContent = (done ? 'Final for the day. ' : 'Figures so far. ') + (clsAcc.peak > 0 ? 'The system peak' + (done ? ' was ' : ' so far is ') + fmt(clsAcc.peak) + ' MW at ' + clock(clsAcc.peakT) + '. ' : '') + 'Fuel and operating cost' + (done ? '' : ' so far') + ': ' + usd(stats.usd) + '.' + (done && !clsCmp ? ' Run the same day again, for example with emissions cost switched the other way, to fill in the last column.' : '');
+    $('clsCostKey').innerHTML = MNAME.map((nm, k) => '<span><i class="sw-box" style="background:var(--' + MCOL[k] + ')"></i>' + nm + '</span>').join('');
+  }
+  function drawCls() {
+    const c = $('cls');
+    if (!c || !c.clientWidth || !units.length || phase !== 'run' || !clsAcc) return;
+    const [g, W, H] = fitCanvas(c);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), accent: css('--accent') };
+    const padL = 12, padR = 64, padT = 14, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+    const D = dayLen(), x = (s) => padL + s / D * pw;
+    const pts = (blackout || done ? dHist : dHist.concat([sample()])).filter(p => p[5]);
+    let hi = Math.max(...demand) * 1.05;
+    for (const p of pts) hi = Math.max(hi, p[5][0] + p[5][1] + p[5][2] + p[5][3]);
+    const stp = niceStep(hi / 6); hi = Math.ceil(hi / stp) * stp;
+    const y = (v) => padT + ph - v / hi * ph;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let v = 0; v <= hi + 1e-6; v += stp) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(padL + pw, y(v)); g.stroke();
+      g.fillStyle = v === 0 ? C.fg : C.muted; g.fillText(fmt(v), padL + pw + 8, y(v));
+    }
+    g.fillStyle = C.muted; g.textBaseline = 'top'; g.textAlign = 'center';
+    for (let h = 0; h <= 24; h += 3) g.fillText(hl(h), Math.min(padL + pw - 18, Math.max(padL + 18, x(h * pace))), padT + ph + 8);
+    g.textAlign = 'left';
+    if (pts.length > 1) {
+      const n = pts.length, base = new Float64Array(n), cols = CLS.map(k => css('--' + k[2])).concat([css('--closs')]);
+      g.save(); g.beginPath(); g.rect(padL, padT, pw, ph); g.clip();
+      for (let k = 0; k < 4; k++) {
+        g.beginPath();
+        pts.forEach((p, j) => { const yy = y(base[j] + p[5][k]); j ? g.lineTo(x(p[0]), yy) : g.moveTo(x(p[0]), yy); });
+        for (let j = n - 1; j >= 0; j--) g.lineTo(x(pts[j][0]), y(base[j]));
+        g.closePath(); g.fillStyle = cols[k]; g.globalAlpha = .9; g.fill(); g.globalAlpha = 1;
+        pts.forEach((p, j) => { base[j] += p[5][k]; });
+      }
+      g.restore();
+    }
+    g.strokeStyle = C.accent; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x(t), padT); g.lineTo(x(t), padT + ph); g.stroke();
+  }
+  function drawClsCost() {
+    const c = $('clsCost');
+    if (!c || !c.clientWidth || phase !== 'run' || !clsAcc) return;
+    const [g, W, H] = fitCanvas(c);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line') };
+    const padL = 12, padR = 72, padT = 24, padB = 30, pw = W - padL - padR, ph = H - padT - padB;
+    const rows = clsRows(), vals = rows.map(r => [r.mc, r.eK, r.pK, r.hK].map(v => v || 0));
+    let hi = Math.max(0.01, ...vals.flat()) * 1.15;
+    const stp = niceStep(hi / 4); hi = Math.ceil(hi / stp) * stp;
+    const y = (p) => padT + ph - p / hi * ph;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let p = 0; p <= hi + 1e-9; p += stp) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(p)); g.lineTo(padL + pw, y(p)); g.stroke();
+      g.fillStyle = p === 0 ? C.fg : C.muted; g.fillText('$' + p.toFixed(stp < 0.01 ? 3 : 2), padL + pw + 8, y(p));
+    }
+    const gw = pw / 3, bw = gw * 0.8 / 4;
+    rows.forEach((r, i) => {
+      vals[i].forEach((v, k) => { g.fillStyle = css('--' + MCOL[k]); g.fillRect(padL + i * gw + gw * 0.1 + k * bw + 1, y(v), bw - 2, y(0) - y(v)); });
+      g.fillStyle = C.fg; g.font = '600 12px ' + css('--body'); g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillText(r.sh, padL + i * gw + gw / 2, padT + ph + 8);
+      g.font = '500 11px ' + css('--mono'); g.textAlign = 'left';
+    });
+    g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillStyle = C.muted; g.fillText('$/kWh', padL + pw + 68, 13); g.textAlign = 'left';
+  }
+
+  /* ---------- Frequency chart ---------- */
+  const cv = $('chart');
+  function drawFreq() {
+    if (!cv.clientWidth) return;
+    const [ctx, W, H] = fitCanvas(cv);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), ok: css('--ok'), warn: css('--warn'), bad: css('--bad'), accent: css('--accent') };
+    const padL = 12, padR = 64, padT = 14, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+    let maxDev = Math.abs(f - F0);
+    for (const [, v] of fHist) maxDev = Math.max(maxDev, Math.abs(v - F0));
+    const half = Math.min(2.4, Math.max(0.15, maxDev * 1.25));
+    const y = (v) => padT + ph / 2 - (v - F0) / half * (ph / 2);
+    const t1 = Math.max(FWIN, t), x = (s) => padL + (s - (t1 - FWIN)) / FWIN * pw;
+    ctx.fillStyle = C.ok; ctx.globalAlpha = .12; ctx.fillRect(padL, y(60.05), pw, y(59.95) - y(60.05)); ctx.globalAlpha = 1;
+    const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1];
+    const stp = steps.find(s => half / s <= 4) || 1;
+    ctx.font = '500 11px ' + css('--mono'); ctx.textBaseline = 'middle';
+    for (let v = F0 - Math.floor(half / stp) * stp; v <= F0 + half + 1e-9; v += stp) {
+      const yy = y(v);
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + pw, yy); ctx.stroke();
+      ctx.fillStyle = Math.abs(v - F0) < 1e-6 ? C.fg : C.muted;
+      ctx.fillText(v.toFixed(stp < 0.1 ? 2 : stp < 1 ? 1 : 0), padL + pw + 8, yy);
+    }
+    ctx.setLineDash([5, 4]);
+    for (const [v, lbl, col] of [[59.5, 'Shedding starts', C.bad], [60.5, 'High limit', C.warn], [57.8, 'Trip limit', C.bad], [61.8, 'Trip limit', C.bad]]) {
+      if (Math.abs(v - F0) > half) continue;
+      const yy = y(v);
+      ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + pw, yy); ctx.stroke();
+      ctx.fillStyle = col; ctx.font = '600 11px ' + css('--body'); ctx.textBaseline = v < F0 ? 'bottom' : 'top';
+      ctx.fillText(lbl + ' ' + v.toFixed(1), padL + 6, yy + (v < F0 ? -3 : 3));
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = C.muted; ctx.globalAlpha = .35;
+    for (const e of events) { if (e < t1 - FWIN || e === 0) continue; const xx = x(e); ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + ph); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.muted; ctx.font = '500 11px ' + css('--mono'); ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    for (let s = Math.ceil((t1 - FWIN) / 15) * 15; s <= t1; s += 15) ctx.fillText(clock(s), Math.min(padL + pw - 18, Math.max(padL + 18, x(s))), padT + ph + 8);
+    ctx.textAlign = 'left';
+    if (fHist.length > 1) {
+      ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+      ctx.lineWidth = 2.25; ctx.lineJoin = 'round'; ctx.strokeStyle = C.accent; ctx.beginPath();
+      fHist.forEach(([s, v], i) => { const xx = x(s), yy = y(v); i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); });
+      ctx.lineTo(x(t), y(f)); ctx.stroke();
+      ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(x(t), y(f), 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /* ---------- Output chart ---------- */
+  const mc = $('mix');
+  function renderLegend() {
+    const box = $('legend');
+    box.innerHTML = '';
+    legendEls = {};
+    units.forEach(u => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'lg'; b.title = u.name;
+      b.innerHTML = '<span class="sw"></span><span class="nm"></span><span class="mv"></span>';
+      b.children[0].style.borderTopColor = 'var(--' + u.col + ')';
+      b.children[0].style.borderTopStyle = DASH[u.id] ? (DASH[u.id][0] > 3 ? 'dashed' : 'dotted') : 'solid';
+      b.children[1].textContent = u.short;
+      legendEls[u.id] = b.children[2];
+      b.addEventListener('click', () => {
+        if (mixView !== 'lines') return;
+        hidden.has(u.id) ? hidden.delete(u.id) : hidden.add(u.id);
+        syncLegend(); drawMix();
+      });
+      box.appendChild(b);
+      u.lg = b;
+    });
+    for (const [id, name, col, style] of [['lg-ext', 'Rest of grid', 'var(--ext)', 'solid'], ['lg-load', 'Demand', 'var(--fg)', 'dashed']]) {
+      const d = document.createElement('div');
+      d.className = 'lg extra';
+      d.innerHTML = '<span class="sw"></span><span class="nm"></span><span class="mv"></span>';
+      d.children[0].style.borderTopColor = col; d.children[0].style.borderTopStyle = style;
+      d.children[1].textContent = name;
+      d.children[2].id = id;
+      box.appendChild(d);
+    }
+    syncLegend();
+  }
+  function syncLegend() {
+    const lines = mixView === 'lines';
+    units.forEach(u => { if (!u.lg) return; u.lg.disabled = !lines; u.lg.setAttribute('aria-pressed', lines ? String(!hidden.has(u.id)) : 'true'); });
+    document.querySelectorAll('.lg.extra').forEach(d => { d.hidden = lines; });
+    $('mixHint').textContent = lines
+      ? 'Click a plant to hide or show its line. The scale zooms to the plants shown. Hover to read any moment.'
+      : 'Plants stacked against demand (dashed). The faint dashed line is the rest of the day’s schedule. Battery charging shows below zero.';
+  }
+  function hoverTime() {
+    if (hoverFrac === null) return null;
+    const s = hoverFrac * dayLen();
+    return s <= t ? s : null;
+  }
+  function hoverSample() {
+    const ht = hoverTime();
+    if (ht === null) return null;
+    for (let i = dHist.length - 1; i >= 0; i--) if (dHist[i][0] <= ht) return dHist[i];
+    return null;
+  }
+  function updateLegend() {
+    const p = hoverSample();
+    const vals = p ? p[2] : units.map(u => u.on ? u.P : 0);
+    $('mixWhen').textContent = p ? 'At ' + clock(p[0]) + ' · ' + p[1].toFixed(3) + ' Hz' : 'Now · ' + clock(t);
+    units.forEach((u, i) => { if (legendEls[u.id]) legendEls[u.id].textContent = fmt(vals[i]) + ' MW'; });
+    const ex = $('lg-ext'), ld = $('lg-load');
+    if (ex) ex.textContent = fmt(p ? p[3] : extP) + ' MW';
+    if (ld) ld.textContent = fmt(p ? p[4] : liveLoad()) + ' MW';
+  }
+  function drawMix() {
+    if (!mc.clientWidth || !units.length) return;
+    const [g, W, H] = fitCanvas(mc);
+    const C = { fg: css('--fg'), muted: css('--muted'), line: css('--line'), ext: css('--ext'), accent: css('--accent') };
+    const UC = units.map(u => css('--' + u.col));
+    const idx = {}; units.forEach((u, i) => { idx[u.id] = i; });
+    const padL = 12, padR = 64, padT = 14, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+    const D = dayLen(), x = (s) => padL + s / D * pw;
+    const pts = blackout || done ? dHist : dHist.concat([sample()]);
+    const stack = mixView === 'stack';
+    let lo, hi;
+    if (stack) {
+      lo = 0; hi = (Math.max(...demand) + Math.max(0, spike)) * 1.05;
+      for (const p of pts) {
+        let pos = Math.max(0, p[3]), neg = Math.min(0, p[3]);
+        for (const v of p[2]) { if (v > 0) pos += v; else neg += v; }
+        hi = Math.max(hi, pos, p[4]); lo = Math.min(lo, neg);
+      }
+    } else {
+      lo = Infinity; hi = -Infinity;
+      for (const p of pts) units.forEach((u, i) => { if (hidden.has(u.id)) return; const v = p[2][i]; if (v < lo) lo = v; if (v > hi) hi = v; });
+      if (!isFinite(lo)) { lo = 0; hi = 100; }
+      const rawLo = lo, span = Math.max(40, hi - lo), mid = (hi + lo) / 2;
+      lo = mid - span * 0.55; hi = mid + span * 0.55;
+      if (rawLo >= 0) lo = Math.max(0, lo);
+    }
+    const stp = niceStep((hi - lo) / (stack ? 7 : 4));
+    lo = Math.floor(lo / stp) * stp; hi = Math.ceil(hi / stp) * stp;
+    const y = (v) => padT + (hi - v) / (hi - lo) * ph;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let v = lo; v <= hi + 1e-6; v += stp) {
+      const yy = y(v);
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, yy); g.lineTo(padL + pw, yy); g.stroke();
+      g.fillStyle = Math.abs(v) < 1e-6 ? C.fg : C.muted;
+      g.fillText(fmt(v), padL + pw + 8, yy);
+    }
+    g.strokeStyle = C.muted; g.globalAlpha = .3;
+    for (const e of events) { if (e === 0) continue; g.beginPath(); g.moveTo(x(e), padT); g.lineTo(x(e), padT + ph); g.stroke(); }
+    g.globalAlpha = 1;
+    g.fillStyle = C.muted; g.textBaseline = 'top'; g.textAlign = 'center';
+    for (let h = 0; h <= 24; h += 3) g.fillText(hl(h), Math.min(padL + pw - 18, Math.max(padL + 18, x(h * pace))), padT + ph + 8);
+    g.textAlign = 'left';
+    g.save(); g.beginPath(); g.rect(padL, padT, pw, ph); g.clip();
+    const path = (vals) => { g.beginPath(); pts.forEach((p, j) => { const xx = x(p[0]), yy = y(vals(p, j)); j ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }); };
+    if (stack) {
+      g.setLineDash([3, 4]); g.strokeStyle = C.muted; g.lineWidth = 1.25; g.beginPath();
+      const h0 = pts.length ? pts[pts.length - 1][0] / pace : 0;
+      for (let h = h0, first = true; h <= 24.001; h += 0.1, first = false) { const xx = x(h * pace), yy = y(schedLoad(Math.min(24, h)) + spike - roofAt(Math.min(24, h)) - hbPlan(h)); first ? g.moveTo(xx, yy) : g.lineTo(xx, yy); }
+      g.stroke(); g.setLineDash([]);
+    }
+    if (pts.length > 1) {
+      if (stack) {
+        const n = pts.length, posBase = new Float64Array(n), negBase = new Float64Array(n);
+        const layers = STACK.map(id => ({ col: UC[idx[id]], get: (p) => p[2][idx[id]] })).concat([{ col: C.ext, get: (p) => p[3] }]);
+        for (const L of layers) {
+          const vals = pts.map(L.get);
+          for (const sign of [1, -1]) {
+            const base = sign > 0 ? posBase : negBase;
+            const top = vals.map((v, j) => base[j] + (sign > 0 ? Math.max(0, v) : Math.min(0, v)));
+            if (top.every((v, j) => Math.abs(v - base[j]) < 0.5)) continue;
+            path((p, j) => top[j]);
+            for (let j = n - 1; j >= 0; j--) g.lineTo(x(pts[j][0]), y(base[j]));
+            g.closePath(); g.fillStyle = L.col; g.globalAlpha = .88; g.fill(); g.globalAlpha = 1;
+            for (let j = 0; j < n; j++) base[j] = top[j];
+          }
+        }
+        g.setLineDash([6, 4]); g.strokeStyle = C.fg; g.lineWidth = 1.75;
+        path((p) => p[4]); g.stroke(); g.setLineDash([]);
+      } else {
+        g.lineJoin = 'round';
+        units.forEach((u, i) => {
+          if (hidden.has(u.id)) return;
+          g.strokeStyle = UC[i]; g.lineWidth = 2; g.setLineDash(DASH[u.id] || []);
+          path((p) => p[2][i]); g.stroke();
+        });
+        g.setLineDash([]);
+      }
+    }
+    g.strokeStyle = C.accent; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x(t), padT); g.lineTo(x(t), padT + ph); g.stroke();
+    const ht = hoverTime();
+    if (ht !== null) {
+      g.strokeStyle = C.fg; g.globalAlpha = .6; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x(ht), padT); g.lineTo(x(ht), padT + ph); g.stroke();
+      g.globalAlpha = 1;
+    }
+    g.restore();
+  }
+
+  /* ---------- Loop ---------- */
+  let last = performance.now(), uiAcc = 0;
+  function frame(now) {
+    const realDt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (phase === 'run') {
+      if (running && !done && !blackout) {
+        const sim = realDt * speed, n = Math.ceil(sim / 0.01);
+        for (let i = 0; i < n; i++) { step(sim / n); if (done || blackout) break; }
+      }
+      uiAcc += realDt;
+      if (uiAcc > 0.1) { uiAcc = 0; updateUI(); drawMix(); drawDayF(); drawPrice(); drawCls(); drawClsCost(); }
+      drawFreq();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- Controls ---------- */
+  function toSetup() {
+    phase = 'setup'; running = false;
+    $('run').hidden = true; $('transport').hidden = true; $('setup').hidden = false;
+    syncInputs();
+    window.scrollTo(0, 0);
+  }
+  function toRun() {
+    if (!validate()) return;
+    pace = +$('pace').value;
+    grid = $('gridSetup').value;
+    $('gridSel').value = grid; $('gridHint').textContent = GRIDS[grid].hint;
+    phase = 'run';
+    $('setup').hidden = true; $('run').hidden = false; $('transport').hidden = false;
+    startDay();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+    dayType = DT[b.dataset.preset]; MIXC = null;
+    demand = demandSrc === 'mix' ? mixDemand(dayType) : PRESETS[b.dataset.preset].slice(); setPreset(b.dataset.preset); syncInputs();
+  }));
+  $('pasteBtn').addEventListener('click', () => {
+    const nums = parsePaste($('pasteBox').value);
+    const msg = $('pasteMsg');
+    if (nums.length !== 24 || nums.some(n => !Number.isFinite(n))) {
+      msg.textContent = 'Found ' + nums.filter(Number.isFinite).length + ' numbers. Paste exactly 24 values, one for each hour starting at 00:00.';
+      return;
+    }
+    demand = nums.map(n => Math.round(n)); demandSrc = 'direct'; $('srcMix').setAttribute('aria-pressed', 'false'); $('srcDirect').setAttribute('aria-pressed', 'true'); setPreset(null); syncInputs();
+    msg.textContent = 'Applied 24 values.';
+  });
+  $('startBtn').addEventListener('click', toRun);
+  $('carbonPrice').addEventListener('input', () => { validate(); syncCarbon(); });
+  $('carbonSetup').addEventListener('click', () => { carbonOn = !carbonOn; syncCarbon(); validate(); });
+  $('carbonRun').addEventListener('click', () => {
+    if (blackout || done) return;
+    carbonOn = !carbonOn; syncCarbon();
+    log('Emissions cost ' + (carbonOn ? 'added to' : 'removed from') + ' dispatch. Plants are re-ranked and move to their new targets at their ramp limits.');
+    updatePlants();
+  });
+  $('editBtn').addEventListener('click', toSetup);
+  $('editBtn2').addEventListener('click', toSetup);
+  $('againBtn').addEventListener('click', () => { startDay(); window.scrollTo(0, 0); });
+  $('restartBtn').addEventListener('click', startDay);
+  $('playBtn').addEventListener('click', () => { if (done) return; running = !running; $('playBtn').textContent = running ? 'Pause' : 'Resume'; });
+  document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => {
+    speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    mixView = b.dataset.view;
+    document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    syncLegend(); drawMix();
+  }));
+  const bump = (d) => {
+    if (blackout || done) return;
+    spike += d;
+    log('Surprise: demand ' + (d > 0 ? 'jumped' : 'dropped') + ' by ' + fmt(Math.abs(d)) + ' MW' + (spike ? ' (now ' + (spike > 0 ? '+' : '−') + fmt(Math.abs(spike)) + ' MW against the schedule).' : ', back on schedule.'));
+  };
+  $('loadUp').addEventListener('click', () => bump(300));
+  $('loadDown').addEventListener('click', () => bump(-300));
+  $('loadUp6').addEventListener('click', () => bump(600));
+  $('drCall').addEventListener('click', () => { callDR('by you'); updateUI(); });
+  $('loadDown6').addEventListener('click', () => bump(-600));
+  $('cyberBtn').addEventListener('click', () => {
+    if (blackout || done) return;
+    if (!cyber) {
+      const before = units.reduce((s, u) => s + (u.on ? u.P : 0), 0);
+      cyber = true; cyberStart = t;
+      units.forEach(u => { if (u.on) { u.P = Math.min(u.P, capOf(u)); u.set = Math.min(u.set, capOf(u)); } });
+      const lost = before - units.reduce((s, u) => s + (u.on ? u.P : 0), 0);
+      log('Cyberattack: every plant that emits CO₂ is cut to half its capacity. ' + fmt(lost) + ' MW of output lost at once.');
+    } else {
+      cyber = false; cyberWins.push([cyberStart, t]);
+      log('Cyberattack ended. Coal and gas plants can ramp back to full capacity.');
+    }
+    syncCyber(); updatePlants();
+  });
+  $('cleanSetup').addEventListener('click', () => { cleanOnly = !cleanOnly; syncClean(); });
+  $('cleanRun').addEventListener('click', () => {
+    if (blackout || done) return;
+    cleanOnly = !cleanOnly; syncClean();
+    log('Clean battery charging turned ' + (cleanOnly ? 'on: charging must be matched by zero-emission output.' : 'off: no matching rule for charging.'));
+  });
+  $('cloudBtn').addEventListener('click', () => {
+    const s = unit('solar');
+    if (blackout || done || !s.on) return;
+    if (solarAvail(hourNow()) < 20) { log('Clouds passed, but it is dark, so solar output did not change.'); return; }
+    cloud = t; log('Clouds moving in: solar output will fall 60% over the next few minutes, then recover.');
+  });
+  $('restoreBtn').addEventListener('click', () => {
+    if (!shedStages) return;
+    const mw = gridDemand(hourNow()) * 0.05 * shedStages; shedStages = 0;
+    log('Operators reconnected ' + fmt(mw) + ' MW of shed customers.');
+  });
+  $('gridSel').addEventListener('change', e => {
+    grid = e.target.value; $('gridHint').textContent = GRIDS[grid].hint;
+    log('Rest of the grid set to: ' + e.target.selectedOptions[0].textContent + '.');
+  });
+  $('agcBtn').addEventListener('click', () => {
+    agcOn = !agcOn; $('agcBtn').setAttribute('aria-pressed', agcOn); $('agcBtn').textContent = agcOn ? 'On' : 'Off';
+    log('Automatic generation control turned ' + (agcOn ? 'on.' : 'off. Plants hold their output and only governors respond.'));
+  });
+  mc.addEventListener('pointermove', (e) => {
+    const r = mc.getBoundingClientRect(), fr = (e.clientX - r.left - 12) / (r.width - 12 - 64);
+    hoverFrac = fr >= 0 && fr <= 1 ? fr : null;
+    updateLegend(); drawMix();
+  });
+  mc.addEventListener('pointerleave', () => { hoverFrac = null; updateLegend(); drawMix(); });
+  window.addEventListener('resize', () => { if (phase === 'setup') { drawPreview(); drawSupply(); } else { drawMix(); drawDayF(); drawPrice(); drawCls(); drawClsCost(); } });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { drawPreview(); drawSupply(); drawMix(); });
+
+  /* ---------- PDF report ---------- */
+  const pdfText = (v) => String(v).replace(/₂/g, '2').replace(/[−–—]/g, '-').replace(/·/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/×/g, 'x').replace(/…/g, '...').replace(/→/g, '->').replace(/\u00a0/g, ' ');
+  function chartImage(id) {
+    const c = $(id);
+    if (!c || !c.width || !c.height || !c.clientWidth) return null;
+    const o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+    const g = o.getContext('2d');
+    g.fillStyle = css('--sunk') || '#E8ECF1'; g.fillRect(0, 0, o.width, o.height);
+    g.drawImage(c, 0, 0);
+    return { data: o.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height };
+  }
+  function buildPDF() {
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'letter' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48;
+    let y = M;
+    const T = pdfText;
+    const need = (h) => { if (y + h > H - M) { doc.addPage(); y = M; } };
+    const h1 = (txt) => { need(40); y += 6; doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(18, 24, 33); doc.text(T(txt), M, y); y += 10; doc.setDrawColor(213, 219, 227); doc.line(M, y, W - M, y); y += 16; };
+    const h2 = (txt) => { need(30); doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(18, 24, 33); doc.text(T(txt), M, y); y += 4; };
+    const para = (txt, size = 10) => {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(size); doc.setTextColor(60, 70, 85);
+      const lines = doc.splitTextToSize(T(txt), W - 2 * M);
+      need(lines.length * size * 1.35 + 4);
+      doc.text(lines, M, y + size); y += lines.length * size * 1.35 + 8;
+    };
+    const table = (head, body, opts = {}) => {
+      doc.autoTable({ startY: y + 6, head: [head.map(T)], body: body.map(r => r.map(T)), margin: { left: M, right: M },
+        styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 3.5, textColor: [18, 24, 33], lineColor: [213, 219, 227], lineWidth: 0.5 },
+        headStyles: { fillColor: [29, 91, 196], textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [246, 247, 249] }, theme: 'grid', ...opts });
+      y = doc.lastAutoTable.finalY + 16;
+    };
+    const chart = (id, caption) => {
+      const im = chartImage(id);
+      if (!im) return;
+      const w = W - 2 * M, h = w * im.h / im.w;
+      need(h + 24); h2(caption); y += 6;
+      doc.addImage(im.data, 'JPEG', M, y, w, h); y += h + 18;
+    };
+    const val = (id) => $(id) ? $(id).textContent : '';
+    const onOff = (b) => b ? 'On' : 'Off';
+    const status = done ? 'The simulated day is complete (00:00 to 24:00).' : blackout ? 'The run ended in a blackout at ' + clock(t) + '. Figures cover 00:00 to ' + clock(t) + '.' : 'Run in progress. Figures cover 00:00 to ' + clock(t) + '.';
+
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(18, 24, 33);
+    doc.text('Grid Response Simulator V4.3', M, y + 6); y += 26;
+    doc.setFontSize(12); doc.setFont('helvetica', 'normal'); doc.text('Run report', M, y); y += 10;
+    para('Generated ' + new Date().toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }) + '. ' + status + ' Illustrative model, not a planning tool.');
+
+    h1('Inputs');
+    h2('Run settings');
+    const share = stats ? stats.carbonTime / Math.max(1e-9, t) : 0;
+    table(['Setting', 'Value'], [
+      ['Length of each simulated hour', pace + ' seconds'],
+      ['Rest of the grid', $('gridSel').selectedOptions[0] ? $('gridSel').selectedOptions[0].textContent : grid],
+      ['Emissions price', '$' + fmt(carbonPrice) + ' per ton of CO2'],
+      ['Emissions cost in dispatch', onOff(carbonOn) + ' now' + (t > 0 ? ' (included for ' + Math.round(share * 100) + '% of the time run)' : '')],
+      ['Clean battery charging (accounting rule)', onOff(cleanOnly) + ' now'],
+      ['Automatic generation control', onOff(agcOn) + ' now'],
+      ['Rooftop solar', onOff(der.roof.on) + ' now: ' + fmt(der.roof.n) + ' homes x ' + fmt(der.roof.kw, der.roof.kw % 1 ? 1 : 0) + ' kW = ' + fmt(Math.round(roofCap())) + ' MW'],
+      ['Home battery storage', onOff(der.hb.on) + ' now: ' + fmt(der.hb.n) + ' homes x ' + fmt(der.hb.kw, der.hb.kw % 1 ? 1 : 0) + ' kW, ' + fmt(der.hb.hrs, der.hb.hrs % 1 ? 1 : 0) + ' h = ' + fmt(hbCap(), 1) + ' MW / ' + fmt(hbE(), 1) + ' MWh'],
+      ['Demand response', onOff(der.dr.on) + ' now: ' + fmt(der.dr.n) + ' businesses x ' + fmt(der.dr.kw) + ' kW = ' + fmt(drMW()) + ' MW, up to ' + fmt(der.dr.maxH, der.dr.maxH % 1 ? 1 : 0) + ' h in a row'],
+    ], { columnStyles: { 0: { cellWidth: 200, fontStyle: 'bold' } } });
+
+    h2('Customer demand at the start of each hour (MW)');
+    const dRows = [];
+    for (let r = 0; r < 8; r++) { const row = []; for (let c = 0; c < 3; c++) { const i = c * 8 + r; row.push(hl(i), fmt(demand[i])); } dRows.push(row); }
+    table(['Hour', 'Demand', 'Hour', 'Demand', 'Hour', 'Demand'], dRows, { columnStyles: { 1: { halign: 'right' }, 3: { halign: 'right' }, 5: { halign: 'right' } } });
+
+    h2('Plants');
+    table(['Plant', 'Capacity (MW)', 'Minimum (MW)', 'Cost ($/MWh)', 'CO2 (t/MWh)', 'Dispatch cost now ($/MWh)'],
+      units.map(u => [u.name, fmt(u.cap), u.role === 'battery' || u.role === 'solar' || u.role === 'wind' ? '-' : u.role === 'base' ? 'Runs flat out' : fmt(u.min),
+        u.role === 'battery' ? '-' : u.cost.toFixed(2), u.role === 'battery' ? '-' : u.co2.toFixed(2), u.role === 'battery' ? '-' : dispCost(u).toFixed(2)]),
+      { columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } } });
+
+    h2('Customer mix');
+    table(['Rate class', 'Customer type', 'Customers'], LP.types.map(tp => [CLS[cIdx[tp.cls]][1], tp.name, fmt(cnt(tp.id))]), { columnStyles: { 2: { halign: 'right' } } });
+    para('Demand source: ' + (demandSrc === 'mix' ? 'customer mix, using the ' + DT_NAME[dayType].toLowerCase() + ' profiles, plus ' + (LOSS * 100).toFixed(1) + '% delivery losses.' : 'entered by hour, split among rate classes using the customer mix shares for the ' + DT_NAME[dayType].toLowerCase() + '.'), 9.5);
+
+    h1('Outputs');
+    h2('Price of electricity (system marginal cost)');
+    table(['Measure', 'Value', 'Detail'], [
+      ['Now', val('mPrice'), val('mBy')],
+      ['Average for the day', val('avgK'), val('avgSub')],
+      ['Highest hourly average', val('maxK'), val('maxAt')],
+      ['Lowest hourly average', val('minK'), val('minAt')],
+    ], { columnStyles: { 0: { cellWidth: 130, fontStyle: 'bold' } } });
+    const hv = {}; hourly().forEach(([h, p]) => { hv[h] = p; });
+    const pRows = [];
+    for (let r = 0; r < 8; r++) { const row = []; for (let c = 0; c < 3; c++) { const i = c * 8 + r; row.push(hl(i) + '-' + hl(i + 1), hv[i] === undefined ? '-' : '$' + hv[i].toFixed(4)); } pRows.push(row); }
+    h2('Average system marginal cost by hour ($/kWh)');
+    table(['Hour', '$/kWh', 'Hour', '$/kWh', 'Hour', '$/kWh'], pRows, { columnStyles: { 1: { halign: 'right' }, 3: { halign: 'right' }, 5: { halign: 'right' } } });
+
+    h2('Cost and emissions');
+    table(['Measure', 'Value', 'Detail'], [
+      ['Fuel and operating cost', val('cUsd'), val('cRate')],
+      ['CO2 emitted', val('co2Tot'), val('co2Rate')],
+      ['Emissions cost', val('ecUsd'), val('ecSub')],
+    ], { columnStyles: { 0: { cellWidth: 130, fontStyle: 'bold' } } });
+
+    h2('Reliability and storage');
+    const rel = [];
+    if (done) [...document.querySelectorAll('#sumStats .stat')].forEach(d => rel.push([d.children[0].textContent, d.children[1].textContent]));
+    else rel.push(
+      ['Lowest frequency', stats.fmin.toFixed(3) + ' Hz'], ['Highest frequency', stats.fmax.toFixed(3) + ' Hz'],
+      ['Customer energy shed', fmt(Math.round(stats.shedMWh)) + ' MWh'], ['Load-shedding stages operated', String(stats.shedEvents)],
+      ['Energy stored by the battery', fmt(Math.round(stats.battIn)) + ' MWh'],
+      ['Rooftop solar used on site', fmt(Math.round(stats.roofMWh)) + ' MWh'], ['Home battery discharge', fmt(Math.round(stats.hbOut)) + ' MWh'],
+      ['Demand response', fmt(Math.round(stats.drMWh)) + ' MWh in ' + stats.drCalls + (stats.drCalls === 1 ? ' call' : ' calls')]);
+    table(['Measure', 'Value'], rel, { columnStyles: { 0: { cellWidth: 250, fontStyle: 'bold' } } });
+    if (done && !$('cmp').hidden && $('cmp').textContent.startsWith('Compared')) para($('cmp').textContent, 9.5);
+
+    if (clsAcc) {
+      h2('Cost to serve each rate class');
+      const cr = clsRows();
+      table(['Rate class', 'Customers', 'Energy (MWh)', 'Load at peak (MW)', 'Marginal cost $/kWh', 'Split by energy', 'Split by peak', 'Split by hour', 'CO2 (t)', 'kg CO2/kWh'],
+        cr.map(r => [r.nm, fmt(r.n), fmt(Math.round(r.e)), fmt(r.pk), kd(r.mc), kd(r.eK), kd(r.pK), kd(r.hK), fmt(Math.round(r.co2)), r.co2K === null ? '-' : r.co2K.toFixed(3)]),
+        { styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 3, textColor: [18, 24, 33], lineColor: [213, 219, 227], lineWidth: 0.5 } });
+      para('Marginal cost to serve prices each class\'s energy, grossed up for losses, at the system marginal cost of each moment. The three splits share fuel and operating cost by energy, by load at the system peak, and by load at each moment.', 9);
+    }
+    h2('Energy, cost and emissions by plant');
+    const tot = units.reduce((s2, u) => s2 + u.energy, 0) || 1;
+    table(['Plant', 'Energy (MWh)', 'Share', 'Fuel and operating cost', 'CO2 (t)'],
+      [...units].sort((a, b) => b.energy - a.energy).map(u => [u.name, fmt(Math.round(u.energy)), Math.round(u.energy / tot * 100) + '%', usd(u.usd), fmt(Math.round(u.co2t))]),
+      { columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } } });
+
+    h1('Charts');
+    chart('dayf', 'Frequency over the day (Hz)');
+    chart('mix', 'Generator output over the day (MW, ' + (mixView === 'stack' ? 'stacked' : 'lines') + ')');
+    chart('price', 'Average system marginal cost by hour ($/kWh)');
+    chart('co2h', 'CO2 emitted each hour (t)');
+    chart('cls', 'Customer load by rate class (MW)');
+    chart('clsCost', 'Cost per kWh by rate class and method ($/kWh)');
+    if ($('co2Note').textContent) para($('co2Note').textContent, 9);
+
+    h1('Event log');
+    const logRows = [...document.querySelectorAll('#log li')].reverse().map(li => [li.children[0].textContent, li.children[1].textContent]);
+    table(['Time', 'Event'], logRows, { columnStyles: { 0: { cellWidth: 50 } } });
+
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120, 130, 145);
+      doc.text('Grid Response Simulator V4.3 - run report', M, H - 24);
+      doc.text('Page ' + i + ' of ' + n, W - M, H - 24, { align: 'right' });
+    }
+    return doc.output('arraybuffer');
+  }
+  let downloadsNS = null;
+  const pdfBtns = ['pdfBtn', 'pdfBtn2'];
+  if (window.claude && window.claude.use) {
+    window.claude.use('downloads').then(ns => { downloadsNS = ns; if (!ns) pdfBtns.forEach(id => { $(id).hidden = true; }); }).catch(() => {});
+  }
+  async function exportPDF(btn) {
+    if (btn.disabled) return;
+    const orig = 'Output to PDF';
+    btn.disabled = true; btn.textContent = 'Building PDF…';
+    let msg = orig;
+    try {
+      if (!window.jspdf || !window.jspdf.jsPDF) throw { code: 'lib' };
+      const buf = buildPDF();
+      const name = 'grid-response-run-' + (done ? 'full-day' : 'to-' + clock(t).replace(':', '')) + '.pdf';
+      if (!downloadsNS && window.claude && window.claude.use) downloadsNS = await window.claude.use('downloads');
+      if (downloadsNS) { await downloadsNS.save({ filename: name, data: buf }); msg = 'PDF saved'; }
+      else if (!window.claude) {
+        const url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000); msg = 'PDF saved';
+      } else throw { code: 'unavailable' };
+    } catch (e) {
+      const c = e && e.code;
+      msg = c === 'declined' ? orig : c === 'lib' ? 'PDF tools did not load' : c === 'rate_limited' ? 'Try again in a moment' : 'PDF not available here';
+    }
+    btn.textContent = msg;
+    setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, msg === orig ? 0 : 2500);
+  }
+  pdfBtns.forEach(id => $(id).addEventListener('click', () => exportPDF($(id))));
+
+  window.__gridSim = {
+    pdf() { return buildPDF(); },
+    advance(sec) { for (let i = 0; i < sec * 100 && !done && !blackout; i++) step(0.01); updateUI(); drawMix(); drawFreq(); },
+    trip(id) { toggle(unit(id)); },
+    cls() { return clsAcc ? clsRows() : null; },
+    setCount(id, n) { counts[id] = n; MIXC = null; if (demandSrc === 'mix') demand = mixDemand(dayType); syncInputs(); },
+    demand() { return demand.slice(); },
+    state() { return { clock: clock(t), f, shedStages, usd: stats.usd, co2: stats.co2, marg: marginal && marginal.id ? marginal.id : marginal, units: units.map(u => [u.id, Math.round(u.P), u.on]) }; },
+  };
+
+  buildHours();
+  buildEcon();
+  buildMix();
+  buildDER();
+  syncDER();
+  syncCarbon();
+  syncClean();
+  demand = mixDemand(dayType);
+  syncInputs();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+
+</body></html>
