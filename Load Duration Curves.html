@@ -1,0 +1,663 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Load Duration Curves</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: same control-room console as Grid Response Simulator V4.2. Annual 8,760-hour curve first, then one panel per preset day on a shared scale. */
+:root{
+  --bg:#F2F4F7; --surface:#FFFFFF; --sunk:#E8ECF1; --fg:#121821; --muted:#566273; --line:#D5DBE3;
+  --accent:#1D5BC4; --accent-fg:#FFFFFF;
+  --ok:#1C7F47; --warn:#9A6400; --bad:#BC2F25; --okbg:#E3F3E9; --warnbg:#FBF0D9; --badbg:#FBE3E0;
+  --summer:#D06A1B; --winter:#2D8BD8; --spring:#2E9B5A; --heat:#C2408A; --rest:#A9B3C1; --curve:#5C6B80;
+  --display:'Space Grotesk','Segoe UI',system-ui,sans-serif;
+  --body:Inter,system-ui,-apple-system,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542;
+  --accent:#6FA3FF; --accent-fg:#0B1320;
+  --ok:#52C886; --warn:#E8AE45; --bad:#FF7466; --okbg:#173326; --warnbg:#3A2D12; --badbg:#3D1C1A;
+  --summer:#F08A3E; --winter:#5DB0F5; --spring:#55C985; --heat:#F06FB4; --rest:#4A5666; --curve:#8F9FB4;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542;
+  --accent:#6FA3FF; --accent-fg:#0B1320;
+  --ok:#52C886; --warn:#E8AE45; --bad:#FF7466; --okbg:#173326; --warnbg:#3A2D12; --badbg:#3D1C1A;
+  --summer:#F08A3E; --winter:#5DB0F5; --spring:#55C985; --heat:#F06FB4; --rest:#4A5666; --curve:#8F9FB4;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:18px;font-weight:600}
+.lede{margin:4px 0 0;color:var(--muted);max-width:72ch}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px}
+.btn:hover{border-color:var(--muted)}
+.btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn:focus-visible,.lg:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--surface);color:var(--fg);border:0;padding:8px 12px;font-weight:600;font-size:14px;min-height:40px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.chart-box{position:relative;height:420px;border-radius:8px;background:var(--sunk);overflow:hidden}
+.chart-box.small{height:240px}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+.sub-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.lg{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--line);border-radius:6px;padding:4px 10px;color:var(--fg);font-size:13px;min-height:34px;font-weight:600}
+button.lg[aria-pressed="false"]{opacity:.45}
+button.lg[aria-pressed="false"] span:last-child{text-decoration:line-through}
+span.lg{cursor:default}
+#tmLegend .lg[aria-pressed="false"]{opacity:1}
+#tmLegend .lg[aria-pressed="false"] span:last-child{text-decoration:none}
+#tmLegend .lg:hover{border-color:var(--muted)}
+#tmLegend .lg[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.sw-box{width:12px;height:12px;border-radius:2px;display:inline-block;flex:none}
+.keys{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.sw-line{width:20px;height:0;border-top:2px dashed var(--fg);display:inline-block}
+.sw-line.avg{border-top:2px dotted var(--muted)}
+.annual{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.annual.focus-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:760px){.annual.focus-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.annual{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:900px){.grid4{grid-template-columns:minmax(0,1fr)}}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ph h2{display:flex;align-items:center;gap:8px}
+.ph .date{font-family:var(--mono);font-size:13px;color:var(--muted);font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok)} .chip.warn{background:var(--warnbg);color:var(--warn)} .chip.bad{background:var(--badbg);color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat .v{font-family:var(--mono);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.annual .stat .v{font-size:22px}
+.stat .s{font-size:12px;color:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
+.tip b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tip .row{display:flex;align-items:center;gap:6px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+th{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:10px 10px;border-bottom:1px solid var(--line);background:var(--sunk);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;font-family:var(--body)}
+tr:last-child td{border-bottom:0}
+.pn{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.note{font-size:12.5px;color:var(--muted);margin:0;max-width:95ch}
+ul.note{padding-left:20px;display:flex;flex-direction:column;gap:4px}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Load Duration Curves</h1>
+      <p class="lede">A full year of hourly demand, 8,760 hours, extrapolated from the four Grid Response Simulator presets and sorted from highest to lowest. The four preset days keep their own colors so you can see where each one falls in the year.</p>
+    </div>
+  </header>
+
+  <section class="panel" aria-labelledby="yrH">
+    <div class="sub-head">
+      <div>
+        <h2 id="yrH">Annual load duration curve</h2>
+        <p class="hint">Each bar is one hour of the year. Hover to see the date and time it came from.</p>
+      </div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Range shown">
+          <button type="button" id="vFull" aria-pressed="true">Full year</button>
+          <button type="button" id="vTop" aria-pressed="false">Top 500 hours</button>
+        </div>
+      </div>
+    </div>
+    <div class="annual" id="annual"></div>
+    <div class="legend" id="legend" role="group" aria-label="Preset days highlighted"></div>
+    <div class="chart-box" id="yrBox"><canvas id="yr" role="img" aria-label="Annual load duration curve with the four preset days highlighted"></canvas></div>
+    <div class="keys"><span>Ticks under the axis mark every hour from each preset day</span></div>
+  </section>
+
+  <section class="panel" aria-labelledby="pkH">
+    <div>
+      <h2 id="pkH">Highest 100 hours</h2>
+      <p class="hint">The first 100 hours of the annual load duration curve. Hours from the preset days are shown in their own colors. Hover to see the date and time.</p>
+    </div>
+    <div class="annual focus-stats" id="pkStats"></div>
+    <div class="keys" id="pkKey"></div>
+    <div class="chart-box" id="pkBox"><canvas id="pk" role="img" aria-label="Load duration curve, highest 100 hours of the year"></canvas></div>
+  </section>
+
+  <section class="panel" aria-labelledby="loH">
+    <div>
+      <h2 id="loH">Lowest 100 hours</h2>
+      <p class="hint">The last 100 hours of the annual load duration curve. Hours from the preset days are shown in their own colors. Hover to see the date and time.</p>
+    </div>
+    <div class="annual focus-stats" id="loStats"></div>
+    <div class="keys" id="loKey"></div>
+    <div class="chart-box" id="loBox"><canvas id="lo" role="img" aria-label="Load duration curve, lowest 100 hours of the year"></canvas></div>
+  </section>
+
+  <section class="panel" aria-labelledby="tmH">
+    <div class="sub-head"><div>
+      <h2 id="tmH">Annual Load Profile</h2>
+      <p class="hint" id="tmHint"></p>
+    </div>
+    <div class="legend" id="tmLegend" role="group" aria-label="Zoom to a preset day"></div></div>
+    <div class="chart-box" id="tmBox"><canvas id="tm" role="img" aria-label="Hourly load for the year in time order, with the four preset days highlighted"></canvas></div>
+    <div class="keys"><span><i class="sw-box" style="background:var(--rest)"></i>Modeled days</span><span>Preset days in their own colors: Jan 15, Apr 12, Jul 15, Jul 23</span></div>
+  </section>
+
+  <div class="grid4" id="panels"></div>
+
+  <section class="panel" aria-labelledby="tblH">
+    <h2 id="tblH">Where each preset falls in the year</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Preset day</th><th>Date</th><th>Peak (MW)</th><th>Minimum (MW)</th><th>Load factor</th><th>Energy (MWh)</th><th>Highest hour's rank</th><th>Lowest hour's rank</th><th>Hours above firm capacity</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="note">Illustrative extrapolation, not a load forecast or planning tool.</p>
+  <ul class="note" style="margin:-8px 0 0">
+    <li>The four preset days are placed in a 365-day year that starts on a Wednesday: winter weekday on Wed, Jan 15; spring weekend on Sat, Apr 12; summer weekday on Tue, Jul 15; heat wave on Wed, Jul 23. Those 96 hours use the preset values exactly.</li>
+    <li>The other 361 days are blended from three weekday shapes: winter weekday, summer weekday, and a spring weekday made from the spring weekend preset. Winter weight peaks in mid-January, summer weight peaks in mid-July, and spring and fall get mostly the spring shape.</li>
+    <li>Weekend days are lower than weekdays: 3% overnight, 12% in the morning, 10% during the day and 5% in the evening. The spring weekday shape reverses those cuts on the spring weekend preset.</li>
+    <li>Day-to-day weather is a repeatable random factor (standard deviation 2.5%, kept within ±6%) that carries over from one day to the next, plus ±0.5% hour to hour.</li>
+    <li>The heat wave preset sits in the middle of a three-day event. The days on either side are halfway between a normal summer weekday and the heat wave.</li>
+    <li>Holidays, unusual weather events beyond the heat wave, load growth and daylight saving time are not modeled.</li>
+    <li>Firm capacity (4,350 MW) is nuclear, coal, the three gas combined-cycle plants, the five gas peakers and hydro at full output. It leaves out solar, wind and the battery.</li>
+    <li>Load factor is average demand divided by peak demand. Each hour's demand is treated as constant across the hour.</li>
+  </ul>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const hl = (h) => String(h).padStart(2, '0') + ':00';
+  const FIRM = 4350;
+
+  /* ---------- Presets (Grid Response Simulator V4.2) ---------- */
+  const SUMMER = [3200,3050,2950,2900,2950,3150,3450,3800,4050,4250,4400,4500,4600,4650,4700,4750,4800,4850,4750,4550,4300,4000,3700,3450];
+  const WINTER = [3400,3250,3200,3200,3300,3600,4100,4600,4700,4500,4300,4200,4100,4050,4050,4150,4450,4900,5000,4850,4600,4300,3950,3650];
+  const SPRING_WE = [2900,2750,2650,2600,2600,2650,2800,3000,3200,3350,3400,3450,3450,3400,3400,3450,3600,3850,3950,3850,3650,3450,3200,3000];
+  const HEAT = SUMMER.map(v => Math.round(v * 1.12 / 50) * 50);
+  /* Calendar: 365 days, Jan 1 is a Wednesday. Day index 0 = Jan 1. */
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], MLEN = [31,28,31,30,31,30,31,31,30,31,30,31];
+  const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const doy = (m, d) => MLEN.slice(0, m).reduce((a, b) => a + b, 0) + d - 1;
+  const dateOf = (i) => { let m = 0, d = i; while (d >= MLEN[m]) { d -= MLEN[m]; m++; } return DOW[(3 + i) % 7] + ', ' + MONTHS[m] + ' ' + (d + 1); };
+  const mdOf = (i) => { let m = 0, d = i; while (d >= MLEN[m]) { d -= MLEN[m]; m++; } return MONTHS[m] + ' ' + (d + 1); };
+  const SC = [
+    { id:'winter', name:'Winter weekday', col:'--winter', d:WINTER, day:doy(0, 15) },
+    { id:'spring', name:'Spring weekend', col:'--spring', d:SPRING_WE, day:doy(3, 12) },
+    { id:'summer', name:'Summer weekday', col:'--summer', d:SUMMER, day:doy(6, 15) },
+    { id:'heat',   name:'Heat wave',      col:'--heat',   d:HEAT,   day:doy(6, 23) },
+  ];
+
+  /* ---------- Extrapolate the year ---------- */
+  const WE = [.97,.97,.97,.97,.97,.97,.88,.88,.88,.88,.90,.90,.90,.90,.90,.90,.90,.95,.95,.95,.95,.97,.97,.97];
+  const SPRING_WD = SPRING_WE.map((v, h) => v / WE[h]);
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const R = rng(5710);
+  const gauss = () => { let u = 0, v = 0; while (!u) u = R(); while (!v) v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const presetByDay = {}; SC.forEach((s, k) => { presetByDay[s.day] = k; });
+  const heatDay = SC[3].day;
+  const hours = []; /* {v, day, h, src} src = preset index or -1 */
+  let e = 0;
+  for (let day = 0; day < 365; day++) {
+    e = 0.7 * e + Math.sqrt(1 - 0.49) * gauss() * 0.025;
+    const mult = Math.min(1.06, Math.max(0.94, 1 + e));
+    if (presetByDay[day] !== undefined) {
+      const k = presetByDay[day];
+      SC[k].d.forEach((v, h) => hours.push({ v, day, h, src: k }));
+      continue;
+    }
+    const s = Math.cos(2 * Math.PI * (day - doy(6, 18)) / 365);
+    const wS = Math.pow(Math.max(0, s), 1.5), wW = Math.pow(Math.max(0, -s), 1.5), wSh = 1 - wS - wW;
+    const weekend = ((3 + day) % 7) % 6 === 0;
+    const nearHeat = Math.abs(day - heatDay) === 1;
+    for (let h = 0; h < 24; h++) {
+      let v = wW * WINTER[h] + wSh * SPRING_WD[h] + wS * SUMMER[h];
+      if (nearHeat) v = 0.5 * SUMMER[h] + 0.5 * HEAT[h];
+      else v *= mult;
+      if (weekend) v *= WE[h];
+      v *= 1 + (R() - 0.5) * 0.01;
+      hours.push({ v: Math.round(v / 10) * 10, day, h, src: -1 });
+    }
+  }
+  const sorted = hours.slice().sort((a, b) => b.v - a.v || a.day - b.day || a.h - b.h);
+  sorted.forEach((p, r) => { p.rank = r + 1; });
+  const yr = { peak: sorted[0], min: sorted[8759] };
+  yr.energy = hours.reduce((a, p) => a + p.v, 0); yr.avg = yr.energy / 8760; yr.lf = yr.avg / yr.peak.v;
+  yr.over = hours.filter(p => p.v > FIRM).length;
+  SC.forEach((s, k) => {
+    s.on = true;
+    s.ranks = sorted.filter(p => p.src === k).map(p => p.rank);
+    s.sorted = s.d.map((v, h) => ({ v, h })).sort((a, b) => b.v - a.v || a.h - b.h);
+    s.peak = s.sorted[0].v; s.min = s.sorted[23].v;
+    s.energy = s.d.reduce((a, b) => a + b, 0); s.avg = s.energy / 24; s.lf = s.avg / s.peak;
+    s.over = s.d.filter(v => v > FIRM).length;
+  });
+
+  let showCap = false, view = 'full';
+  function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  const HI = (() => { const mx = Math.max(FIRM, yr.peak.v) * 1.06; const st = niceStep(mx / 5); return { hi: Math.ceil(mx / st) * st, st }; })();
+  function fitCanvas(c) {
+    const g = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return [g, W, H];
+  }
+  function grid(g, padL, pw, y) {
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'left';
+    for (let v = 0; v <= HI.hi + 1e-6; v += HI.st) {
+      g.strokeStyle = css('--line'); g.lineWidth = 1; g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(padL + pw, y(v)); g.stroke();
+      g.fillStyle = v === 0 ? css('--fg') : css('--muted'); g.fillText(fmt(v), padL + pw + 8, y(v));
+    }
+    g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillStyle = css('--muted'); g.fillText('MW', padL + pw + 60, 16);
+  }
+  function capLine(g, padL, pw, y) {
+    return; /* firm capacity line removed */
+    if (!showCap) return;
+    g.strokeStyle = css('--fg'); g.lineWidth = 1.75; g.setLineDash([6, 4]);
+    g.beginPath(); g.moveTo(padL, y(FIRM)); g.lineTo(padL + pw, y(FIRM)); g.stroke(); g.setLineDash([]);
+  }
+
+  /* Final x-axis value: larger bright-white text on a dark pill, so it reads on both themes. Right edge sits at xr. */
+  function endLabel(g, text, xr, yTop) {
+    g.font = '700 13px ' + css('--mono');
+    const w = g.measureText(text).width + 12, h = 19, x = xr - w + 4, y = yTop - 3;
+    g.fillStyle = '#121821';
+    g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, 4); else g.rect(x, y, w, h); g.fill();
+    g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText(text, x + w / 2, y + 3);
+    g.font = '500 11px ' + css('--mono'); g.textAlign = 'center';
+  }
+
+  /* ---------- Annual Load Profile (time order) ---------- */
+  let tmGeo = null, tmSel = -1; /* -1 = full year, otherwise index into SC */
+  const ZOOM_DAYS = 30;
+  function tmWindow() {
+    if (tmSel < 0) return { start: 0, n: 8760 };
+    const sd = (SC[tmSel].day - Math.floor(ZOOM_DAYS / 2) + 365) % 365;
+    return { start: sd * 24, n: ZOOM_DAYS * 24 };
+  }
+  function drawTime() {
+    const c = $('tm'); if (!c.clientWidth) return;
+    const [g, W, H] = fitCanvas(c);
+    const { start, n } = tmWindow(), at = (j) => (start + j) % 8760;
+    const padL = 12, padR = 64, padT = 26, padB = 64, pw = W - padL - padR, ph = H - padT - padB;
+    const y = (v) => padT + ph - v / HI.hi * ph, bw = pw / n, xj = (j) => padL + j * bw;
+    grid(g, padL, pw, y);
+    /* Faint band behind each preset day in view */
+    SC.forEach(s => {
+      for (let j = 0; j < n; j += 24) if (Math.floor(at(j) / 24) === s.day) {
+        g.globalAlpha = tmSel >= 0 ? 0.14 : 0; g.fillStyle = css(s.col);
+        g.fillRect(xj(j), padT, 24 * bw, ph); g.globalAlpha = 1;
+      }
+    });
+    /* Vertical guides and date labels */
+    g.font = '500 11px ' + css('--body'); g.textAlign = 'center'; g.textBaseline = 'top';
+    if (tmSel < 0) {
+      let d0 = 0;
+      MLEN.forEach((len, m) => {
+        const xa = xj(d0 * 24), xb = xj((d0 + len) * 24);
+        if (m) { g.strokeStyle = css('--line'); g.lineWidth = 1; g.beginPath(); g.moveTo(xa + .5, padT); g.lineTo(xa + .5, padT + ph); g.stroke(); }
+        g.fillStyle = css('--muted'); g.fillText(MONTHS[m], (xa + xb) / 2, padT + ph + 24);
+        d0 += len;
+      });
+    } else {
+      for (let j = 0; j <= n; j += 24) {
+        const day = Math.floor(at(j % n === 0 && j ? j - 1 : j) / 24), dd = Math.floor(at(j) / 24);
+        const isMonth = mdOf(dd).endsWith(' 1'), isWeek = (j / 24 - Math.floor(ZOOM_DAYS / 2)) % 7 === 0;
+        if (j && j < n && (isMonth || isWeek)) {
+          g.strokeStyle = css('--line'); g.lineWidth = isMonth ? 1.5 : 1; g.beginPath(); g.moveTo(xj(j) + .5, padT); g.lineTo(xj(j) + .5, padT + ph); g.stroke();
+        }
+        if (j < n && isWeek) { g.fillStyle = css('--muted'); g.fillText(mdOf(dd), Math.max(padL + 18, Math.min(padL + pw - 60, xj(j))), padT + ph + 24); }
+      }
+    }
+    /* Bars: one per pixel column at the highest hour it covers; colored when that hour is from a preset day */
+    for (let px = 0; px < pw; px++) {
+      const a = Math.floor(px / bw), b = Math.min(n - 1, Math.max(a, Math.ceil((px + 1) / bw) - 1));
+      let v = 0, src = -1;
+      for (let j = a; j <= b; j++) { const q = hours[at(j)]; if (q.v > v || (q.src >= 0 && src < 0)) { if (q.src >= 0 || src < 0) { v = Math.max(v, q.v); src = q.src >= 0 ? q.src : src; } } }
+      g.fillStyle = src >= 0 ? css(SC[src].col) : css('--rest');
+      g.fillRect(padL + px, y(v), bw >= 2 ? Math.max(1, bw * 0.8) : 1, y(0) - y(v));
+    }
+    /* At full width a preset day spans about 3 px: widen it so it stays visible */
+    if (tmSel < 0) SC.forEach(s => { g.fillStyle = css(s.col); g.fillRect(xj(s.day * 24), y(s.peak), Math.max(3, 24 * bw), y(0) - y(s.peak)); });
+    capLine(g, padL, pw, y);
+    /* White box around each preset day in a zoomed view; hovering it gives the day's peak and low */
+    const boxes = [];
+    if (tmSel >= 0) SC.forEach((s, k) => {
+      for (let j = 0; j < n; j += 24) if (Math.floor(at(j) / 24) === s.day) {
+        const bx = xj(j) - 3, by = y(s.peak) - 8, bwid = 24 * bw + 6, bh = y(0) - by;
+        g.strokeStyle = 'rgba(18,24,33,.35)'; g.lineWidth = 4; g.strokeRect(bx, by, bwid, bh);
+        g.strokeStyle = '#FFFFFF'; g.lineWidth = 2; g.strokeRect(bx, by, bwid, bh);
+        boxes.push({ k, x: bx, y: by, w: bwid, h: bh });
+      }
+    });
+    /* Hour-of-year ticks */
+    g.font = '500 11px ' + css('--mono'); g.fillStyle = css('--muted'); g.textAlign = 'center'; g.textBaseline = 'top';
+    if (tmSel < 0) {
+      [1, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000].forEach(r => g.fillText(fmt(r), Math.max(padL + 10, xj(r - 1) + bw / 2), padT + ph + 6));
+    } else {
+      for (let jd = Math.floor(ZOOM_DAYS / 2) % 7; jd < ZOOM_DAYS - 5; jd += 7) g.fillText(fmt(at(jd * 24) + 1), Math.max(padL + 18, xj(jd * 24)), padT + ph + 6);
+    }
+    endLabel(g, fmt(at(n - 1) + 1), padL + pw, padT + ph + 6);
+    g.fillStyle = css('--muted'); g.font = '500 11px ' + css('--body'); g.textAlign = 'center';
+    g.fillText(tmSel < 0 ? 'Hour of the year, in time order (1 = Jan 1, 00:00)' : 'Hour of the year, in time order · ' + ZOOM_DAYS + ' days centered on ' + mdOf(SC[tmSel].day), padL + pw / 2, padT + ph + 42);
+    g.textAlign = 'left';
+    tmGeo = { padL, pw, bw, start, n, boxes };
+    const hint = $('tmHint');
+    if (tmSel < 0) hint.textContent = 'The same 8,760 hours, from Jan 1 at 00:00 to Dec 31 at 23:00. At full width each bar covers several hours and shows the highest of them, so the outline traces each day\'s peak. Choose a preset to zoom in on the 30 days around it.';
+    else {
+      const sd = Math.floor(start / 24), ed = (sd + ZOOM_DAYS - 1) % 365;
+      hint.textContent = 'Showing ' + mdOf(sd) + ' to ' + mdOf(ed) + ', with the ' + SC[tmSel].name.toLowerCase() + ' on ' + mdOf(SC[tmSel].day) + ' in the center. Week lines fall on the same weekday as the preset.' + (sd > SC[tmSel].day ? ' Days before Jan 1 are taken from the end of the same modeled year.' : '');
+    }
+  }
+  function buildTmLegend() {
+    const box = $('tmLegend');
+    const mk = (k, label, col) => {
+      const b = document.createElement('button');
+      b.className = 'lg'; b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', String(k === -1));
+      b.innerHTML = (col ? '<span class="sw-box" style="background:var(' + col + ')"></span>' : '') + '<span>' + label + '</span>';
+      b.addEventListener('click', () => {
+        tmSel = tmSel === k ? -1 : k;
+        box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.k) === tmSel)));
+        hideTip('tmBox'); drawTime();
+      });
+      box.appendChild(b);
+    };
+    mk(-1, 'Full year', null);
+    SC.forEach((s, k) => mk(k, s.name, s.col));
+  }
+
+  /* ---------- Annual chart ---------- */
+  let yrGeo = null;
+  function drawYear() {
+    const c = $('yr'); if (!c.clientWidth) return;
+    const [g, W, H] = fitCanvas(c);
+    const N = view === 'full' ? 8760 : 500;
+    const padL = 12, padR = 64, padT = 26, lane = 9, padB = 30 + 4 * lane + 22, pw = W - padL - padR, ph = H - padT - padB;
+    const y = (v) => padT + ph - v / HI.hi * ph, bw = pw / N, x0 = (r) => padL + (r - 1) * bw;
+    grid(g, padL, pw, y);
+    const rest = css('--rest');
+    if (bw >= 2) {
+      for (let r = 1; r <= N; r++) {
+        const p = sorted[r - 1];
+        if (p.src >= 0 && SC[p.src].on) continue;
+        g.fillStyle = rest; g.fillRect(x0(r) + bw * 0.1, y(p.v), bw * 0.8, y(0) - y(p.v));
+      }
+    } else {
+      /* Sub-pixel bars: draw each pixel column at the highest hour it covers. */
+      g.fillStyle = rest;
+      for (let px = 0; px < pw; px++) {
+        const r = Math.max(1, Math.floor(px / bw) + 1);
+        const v = sorted[r - 1].v;
+        g.fillRect(padL + px, y(v), 1, y(0) - y(v));
+      }
+    }
+    /* Preset hours on top, at least 2 px wide so each stays visible. */
+    SC.forEach(s => {
+      if (!s.on) return;
+      g.fillStyle = css(s.col);
+      s.ranks.forEach(r => {
+        if (r > N) return;
+        const v = sorted[r - 1].v, w = Math.max(2, bw * 0.8), x = x0(r) + bw / 2 - w / 2;
+        g.fillRect(x, y(v), w, y(0) - y(v));
+      });
+    });
+    capLine(g, padL, pw, y);
+    /* Rug: one lane per preset */
+    const laneTop = padT + ph + 8;
+    SC.forEach((s, k) => {
+      const ly = laneTop + k * lane;
+      g.fillStyle = css('--line'); g.fillRect(padL, ly + lane / 2 - .5, pw, 1);
+      if (!s.on) return;
+      g.fillStyle = css(s.col);
+      s.ranks.forEach(r => { if (r <= N) g.fillRect(x0(r) + bw / 2 - 1, ly + 1, 2, lane - 2); });
+    });
+    /* X axis */
+    const axY = laneTop + 4 * lane + 4;
+    g.font = '500 11px ' + css('--mono'); g.fillStyle = css('--muted'); g.textBaseline = 'top'; g.textAlign = 'center';
+    const ticks = view === 'full' ? [1, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 8760] : [1, 100, 200, 300, 400, 500];
+    ticks.slice(0, -1).forEach(r => g.fillText(fmt(r), Math.max(padL + 10, x0(r) + bw / 2), axY));
+    endLabel(g, fmt(N), padL + pw, axY);
+    g.fillStyle = css('--muted'); g.font = '500 11px ' + css('--body');
+    g.fillText(view === 'full' ? 'Hours of the year at or above this load (ranked, 1 to 8,760)' : 'Highest 500 hours of the year (ranked)', padL + pw / 2, axY + 16);
+    g.textAlign = 'left';
+    yrGeo = { padL, pw, padT, ph, bw, N, y, laneTop, lane };
+  }
+
+  /* ---------- Highest and lowest 100 hours (no preset colors) ---------- */
+  const FOCUS = { pk: { r0: 1, r1: 100 }, lo: { r0: 8661, r1: 8760 } };
+  function drawFocus(id) {
+    const c = $(id); if (!c.clientWidth) return;
+    const [g, W, H] = fitCanvas(c), { r0, r1 } = FOCUS[id], n = r1 - r0 + 1;
+    const padL = 12, padR = 64, padT = 26, padB = 48, pw = W - padL - padR, ph = H - padT - padB;
+    const y = (v) => padT + ph - v / HI.hi * ph, bw = pw / n, xr = (r) => padL + (r - r0) * bw;
+    grid(g, padL, pw, y);
+    for (let r = r0; r <= r1; r++) {
+      const p = sorted[r - 1], v = p.v;
+      g.fillStyle = p.src >= 0 ? css(SC[p.src].col) : css('--curve');
+      g.fillRect(xr(r) + bw * 0.12, y(v), bw * 0.76, y(0) - y(v));
+    }
+    capLine(g, padL, pw, y);
+    /* Dotted guides at the highest and lowest value in view */
+    const hi = sorted[r0 - 1].v, lo = sorted[r1 - 1].v;
+    g.font = '500 11px ' + css('--mono'); g.textBaseline = 'middle'; g.textAlign = 'right';
+    [[hi, 'high ' + fmt(hi)], [lo, 'low ' + fmt(lo)]].forEach(([v, lab], q) => {
+      g.strokeStyle = css('--muted'); g.lineWidth = 1.25; g.setLineDash([2, 3]);
+      g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(padL + pw, y(v)); g.stroke(); g.setLineDash([]);
+      const lw = g.measureText(lab).width + 10, lx = padL + pw - 2, ly = y(v) + (q ? 11 : -11);
+      g.fillStyle = css('--surface'); g.fillRect(lx - lw, ly - 9, lw, 18);
+      g.strokeStyle = css('--line'); g.lineWidth = 1; g.strokeRect(lx - lw + .5, ly - 8.5, lw - 1, 17);
+      g.fillStyle = css('--fg'); g.fillText(lab, lx - 5, ly);
+    });
+    g.fillStyle = css('--muted'); g.textAlign = 'center'; g.textBaseline = 'top';
+    const step = 10, ticks = []; for (let r = r0; r < r1; r += step) ticks.push(r === r0 ? r0 : r - 1 + (r0 === 1 ? 0 : 0));
+    for (let r = r0; r <= r1 - 5; r += step) g.fillText(fmt(r), Math.max(padL + 14, xr(r) + bw / 2), padT + ph + 6);
+    endLabel(g, fmt(r1), padL + pw, padT + ph + 6);
+    g.fillStyle = css('--muted'); g.font = '500 11px ' + css('--body'); g.textAlign = 'center';
+    g.fillText('Hours of the year at or above this load (ranked ' + fmt(r0) + ' to ' + fmt(r1) + ')', padL + pw / 2, padT + ph + 26);
+    g.textAlign = 'left';
+    FOCUS[id].geo = { padL, bw };
+  }
+  function buildFocusStats(id) {
+    const { r0, r1 } = FOCUS[id], hs = sorted.slice(r0 - 1, r1);
+    const hi = hs[0], lo = hs[hs.length - 1];
+    const days = new Set(hs.map(p => p.day)).size;
+    const months = {}; hs.forEach(p => { const m = mdOf(p.day).split(' ')[0]; months[m] = (months[m] || 0) + 1; });
+    const topM = Object.entries(months).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([m, c]) => m + ' (' + c + ')').join(', ');
+    const items = [
+      [r0 === 1 ? 'Highest hour' : 'Highest hour in view', fmt(hi.v) + ' MW', dateOf(hi.day) + ', ' + hl(hi.h)],
+      [r0 === 1 ? 'Hour 100' : 'Lowest hour', fmt(lo.v) + ' MW', dateOf(lo.day) + ', ' + hl(lo.h)],
+      ['Spread', fmt(hi.v - lo.v) + ' MW', 'between first and last bar'],
+      ['Days involved', String(days), 'most hours in ' + topM],
+    ];
+    $(id + 'Stats').innerHTML = items.map(([l, v, s2]) => '<div class="stat"><div class="label">' + l + '</div><div class="v">' + v + '</div><div class="s">' + s2 + '</div></div>').join('');
+  }
+
+  /* ---------- Preset panels ---------- */
+  function chipFor(s) {
+    if (s.over) return ['bad', s.over + ' h above firm capacity'];
+    if (s.peak > 0.95 * FIRM) return ['warn', 'Peak within 5% of firm capacity'];
+    return ['ok', 'Peak within firm capacity'];
+  }
+  function buildPanels() {
+    const box = $('panels');
+    SC.forEach(s => {
+      const [cls, txt] = chipFor(s);
+      const el = document.createElement('section');
+      el.className = 'panel';
+      el.innerHTML =
+        '<div class="ph"><h2><span class="dot" style="background:var(' + s.col + ')"></span>' + s.name + ' <span class="date">' + dateOf(s.day) + '</span></h2><span class="chip ' + cls + '">' + txt + '</span></div>' +
+        '<div class="chart-box small" id="box-' + s.id + '"><canvas id="c-' + s.id + '" role="img" aria-label="Daily load duration curve, ' + s.name + '"></canvas></div>' +
+        '<div class="stats">' +
+          '<div class="stat"><div class="label">Peak</div><div class="v">' + fmt(s.peak) + ' MW</div><div class="s">at ' + hl(s.sorted[0].h) + '</div></div>' +
+          '<div class="stat"><div class="label">Minimum</div><div class="v">' + fmt(s.min) + ' MW</div><div class="s">at ' + hl(s.sorted[23].h) + '</div></div>' +
+          '<div class="stat"><div class="label">Load factor</div><div class="v">' + (s.lf * 100).toFixed(1) + '%</div><div class="s">average ' + fmt(Math.round(s.avg)) + ' MW</div></div>' +
+          '<div class="stat"><div class="label">In the year</div><div class="v">#' + fmt(s.ranks[0]) + '</div><div class="s">rank of its highest hour</div></div>' +
+        '</div>';
+      box.appendChild(el);
+    });
+  }
+  const panelGeo = {};
+  function drawPanel(s) {
+    const c = $('c-' + s.id); if (!c.clientWidth) return;
+    const [g, W, H] = fitCanvas(c);
+    const padL = 12, padR = 64, padT = 26, padB = 42, pw = W - padL - padR, ph = H - padT - padB;
+    const y = (v) => padT + ph - v / HI.hi * ph, bw = pw / 24;
+    grid(g, padL, pw, y);
+    g.fillStyle = css(s.col);
+    s.sorted.forEach((p, r) => g.fillRect(padL + r * bw + bw * 0.14, y(p.v), bw * 0.72, y(0) - y(p.v)));
+    g.strokeStyle = css('--muted'); g.lineWidth = 1.5; g.setLineDash([2, 3]);
+    g.beginPath(); g.moveTo(padL, y(s.avg)); g.lineTo(padL + pw, y(s.avg)); g.stroke(); g.setLineDash([]);
+    g.font = '500 11px ' + css('--mono'); g.textAlign = 'right'; g.textBaseline = 'middle';
+    const lab = 'avg ' + fmt(Math.round(s.avg)), lw = g.measureText(lab).width + 10, lx = padL + pw - 2;
+    g.fillStyle = css('--surface'); g.fillRect(lx - lw, y(s.avg) - 9, lw, 18);
+    g.strokeStyle = css('--line'); g.lineWidth = 1; g.strokeRect(lx - lw + .5, y(s.avg) - 8.5, lw - 1, 17);
+    g.fillStyle = css('--fg'); g.fillText(lab, lx - 5, y(s.avg));
+    capLine(g, padL, pw, y);
+    g.fillStyle = css('--muted'); g.textBaseline = 'top'; g.textAlign = 'center';
+    [1, 4, 8, 12, 16, 20, 24].forEach(r => g.fillText(r, padL + (r - 0.5) * bw, padT + ph + 6));
+    g.font = '500 11px ' + css('--body'); g.fillText('Hours of the day at or above this load (ranked)', padL + pw / 2, padT + ph + 22);
+    g.textAlign = 'left';
+    panelGeo[s.id] = { padL, bw };
+  }
+
+  /* ---------- Summary, legend, table ---------- */
+  function buildAnnual() {
+    const items = [
+      ['Annual peak', fmt(yr.peak.v) + ' MW', dateOf(yr.peak.day) + ', ' + hl(yr.peak.h)],
+      ['Annual minimum', fmt(yr.min.v) + ' MW', dateOf(yr.min.day) + ', ' + hl(yr.min.h)],
+      ['Annual energy', fmt(yr.energy / 1000, 0) + ' GWh', 'average ' + fmt(Math.round(yr.avg)) + ' MW'],
+      ['Load factor', (yr.lf * 100).toFixed(1) + '%', 'average ÷ peak'],
+      ['Above firm capacity', fmt(yr.over) + ' h', (yr.over / 87.6).toFixed(1) + '% of the year'],
+    ];
+    $('annual').innerHTML = items.map(([l, v, s]) => '<div class="stat"><div class="label">' + l + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>').join('');
+  }
+  function buildLegend() {
+    SC.forEach(s => {
+      const b = document.createElement('button');
+      b.className = 'lg'; b.type = 'button'; b.setAttribute('aria-pressed', 'true');
+      b.innerHTML = '<span class="sw-box" style="background:var(' + s.col + ')"></span><span>' + s.name + '</span>';
+      b.addEventListener('click', () => { s.on = !s.on; b.setAttribute('aria-pressed', String(s.on)); hideTip('yrBox'); drawYear(); });
+      $('legend').appendChild(b);
+    });
+    const r = document.createElement('span');
+    r.className = 'lg'; r.innerHTML = '<span class="sw-box" style="background:var(--rest)"></span><span>Other 361 days (modeled)</span>';
+    $('legend').appendChild(r);
+  }
+  function buildTable() {
+    $('tbody').innerHTML = SC.map(s =>
+      '<tr><td><span class="pn"><span class="dot" style="background:var(' + s.col + ')"></span>' + s.name + '</span></td>' +
+      '<td>' + dateOf(s.day) + '</td><td>' + fmt(s.peak) + '</td><td>' + fmt(s.min) + '</td><td>' + (s.lf * 100).toFixed(1) + '%</td>' +
+      '<td>' + fmt(s.energy) + '</td><td>' + fmt(s.ranks[0]) + ' (top ' + pctTop(s.ranks[0]) + ')</td><td>' + fmt(s.ranks[23]) + ' (top ' + pctTop(s.ranks[23]) + ')</td><td>' + s.over + '</td></tr>').join('');
+  }
+  function pctTop(r) { const p = r / 87.6; return (p < 1 ? p.toFixed(2) : p < 10 ? p.toFixed(1) : Math.round(p)) + '%'; }
+
+  /* ---------- Tooltips ---------- */
+  const tips = {};
+  function tipEl(boxId) { if (!tips[boxId]) { const t = document.createElement('div'); t.className = 'tip'; t.hidden = true; $(boxId).appendChild(t); tips[boxId] = t; } return tips[boxId]; }
+  function hideTip(boxId) { if (tips[boxId]) tips[boxId].hidden = true; }
+  function place(boxId, html, mx, my) {
+    const t = tipEl(boxId), box = $(boxId); t.innerHTML = html; t.hidden = false;
+    const W = box.clientWidth, tw = t.offsetWidth, th = t.offsetHeight;
+    t.style.left = Math.min(W - tw - 6, Math.max(6, mx + 12)) + 'px';
+    t.style.top = Math.max(6, my - th - 10) + 'px';
+  }
+  function attach(canvasId, boxId, handler) {
+    const c = $(canvasId);
+    const move = (ev) => { const r = c.getBoundingClientRect(); handler(ev.clientX - r.left, ev.clientY - r.top); };
+    c.addEventListener('mousemove', move);
+    c.addEventListener('mouseleave', () => hideTip(boxId));
+    c.addEventListener('touchstart', (ev) => move(ev.touches[0]), { passive: true });
+  }
+  attach('yr', 'yrBox', (mx, my) => {
+    const f = yrGeo; if (!f) return;
+    let r = Math.floor((mx - f.padL) / f.bw) + 1;
+    if (r < 1 || r > f.N) return hideTip('yrBox');
+    /* Snap to a nearby preset hour when one is within 3 px, so thin colored bars are easy to hover. */
+    const reach = Math.max(1, Math.round(3 / f.bw));
+    let best = null;
+    SC.forEach(s => { if (s.on) s.ranks.forEach(q => { if (q <= f.N && Math.abs(q - r) <= reach && (!best || Math.abs(q - r) < Math.abs(best - r))) best = q; }); });
+    if (best) r = best;
+    const p = sorted[r - 1], src = p.src >= 0 ? SC[p.src] : null;
+    const who = src ? '<div class="row"><span class="sw-box" style="background:var(' + src.col + ')"></span>' + src.name + ' preset</div>' : '<div class="row"><span class="sw-box" style="background:var(--rest)"></span>Modeled day</div>';
+    place('yrBox', '<div class="label">Hour ' + fmt(r) + ' of 8,760 · top ' + pctTop(r) + '</div><div><b>' + fmt(p.v) + ' MW</b></div><div>' + dateOf(p.day) + ', ' + hl(p.h) + '</div>' + who, mx, my);
+  });
+  attach('tm', 'tmBox', (mx, my) => {
+    const f = tmGeo; if (!f) return;
+    const box = (f.boxes || []).find(b => mx >= b.x - 2 && mx <= b.x + b.w + 2 && my >= b.y - 2 && my <= b.y + b.h + 2);
+    if (box) {
+      const s = SC[box.k];
+      place('tmBox', '<div class="label">' + dateOf(s.day) + '</div><div class="row"><span class="sw-box" style="background:var(' + s.col + ')"></span>' + s.name + ' preset</div>' +
+        '<div>Peak: <b>' + fmt(s.peak) + ' MW</b> at ' + hl(s.sorted[0].h) + '</div><div>Lowest: <b>' + fmt(s.min) + ' MW</b> at ' + hl(s.sorted[23].h) + '</div>', mx, my);
+      return;
+    }
+    let j = Math.floor((mx - f.padL) / f.bw);
+    if (j < 0 || j > f.n - 1) return hideTip('tmBox');
+    if (tmSel < 0) {
+      const reach = Math.round(3 / f.bw);
+      const near = SC.find(s => j >= s.day * 24 - reach && j <= s.day * 24 + 23 + reach);
+      if (near) j = Math.min(near.day * 24 + 23, Math.max(near.day * 24, j));
+    }
+    const i = (f.start + j) % 8760, p = hours[i], src = p.src >= 0 ? SC[p.src] : null;
+    const who = src ? '<div class="row"><span class="sw-box" style="background:var(' + src.col + ')"></span>' + src.name + ' preset</div>' : '<div class="row"><span class="sw-box" style="background:var(--rest)"></span>Modeled day</div>';
+    place('tmBox', '<div class="label">Hour ' + fmt(i + 1) + ' of 8,760</div><div><b>' + fmt(p.v) + ' MW</b></div><div>' + dateOf(p.day) + ', ' + hl(p.h) + '</div><div class="hint">#' + fmt(p.rank) + ' of 8,760 by load</div>' + who, mx, my);
+  });
+  ['pk', 'lo'].forEach(id => attach(id, id + 'Box', (mx, my) => {
+    const f = FOCUS[id].geo; if (!f) return;
+    const k = Math.floor((mx - f.padL) / f.bw);
+    if (k < 0 || k > FOCUS[id].r1 - FOCUS[id].r0) return hideTip(id + 'Box');
+    const r = FOCUS[id].r0 + k, p = sorted[r - 1];
+    const who = (p.src >= 0 ? '<div class="row"><span class="sw-box" style="background:var(' + SC[p.src].col + ')"></span>' + SC[p.src].name + ' preset</div>' : '<div class="row"><span class="sw-box" style="background:var(--curve)"></span>Modeled day</div>');
+    place(id + 'Box', '<div class="label">Hour ' + fmt(r) + ' of 8,760</div><div><b>' + fmt(p.v) + ' MW</b></div><div>' + dateOf(p.day) + ', ' + hl(p.h) + '</div>' + who, mx, my);
+  }));
+  function attachPanels() {
+    SC.forEach(s => attach('c-' + s.id, 'box-' + s.id, (mx, my) => {
+      const f = panelGeo[s.id]; if (!f) return;
+      const r = Math.floor((mx - f.padL) / f.bw);
+      if (r < 0 || r > 23) return hideTip('box-' + s.id);
+      const p = s.sorted[r];
+      place('box-' + s.id, '<div class="label">Rank ' + (r + 1) + ' of 24 · #' + fmt(s.ranks[r]) + ' in the year</div><div><b>' + fmt(p.v) + ' MW</b> at ' + hl(p.h) + '</div>', mx, my);
+    }));
+  }
+
+  function setView(v) { view = v; $('vFull').setAttribute('aria-pressed', String(v === 'full')); $('vTop').setAttribute('aria-pressed', String(v === 'top')); hideTip('yrBox'); drawYear(); }
+  $('vFull').addEventListener('click', () => setView('full'));
+  $('vTop').addEventListener('click', () => setView('top'));
+  function drawAll() { drawYear(); drawFocus('pk'); drawFocus('lo'); drawTime(); SC.forEach(drawPanel); }
+  buildAnnual(); buildLegend(); buildTmLegend(); buildFocusStats('pk'); buildFocusStats('lo'); buildPkKey(); buildLoKey();
+  function buildLoKey() {
+    const parts = SC.map(s => { const c = s.ranks.filter(r => r >= 8661).length; return c ? '<span><i class="sw-box" style="background:var(' + s.col + ')"></i>' + s.name + ': ' + c + ' h</span>' : ''; }).join('');
+    const none = SC.filter(s => !s.ranks.some(r => r >= 8661)).map(s => s.name.toLowerCase() + ' (lowest hour #' + fmt(s.ranks[23]) + ')');
+    $('loKey').innerHTML = parts + '<span><i class="sw-box" style="background:var(--curve)"></i>Modeled days</span>' + (none.length ? '<span>Not in the lowest 100: ' + none.join(', ') + '</span>' : '');
+  }
+  function buildPkKey() {
+    const parts = SC.map(s => { const c = s.ranks.filter(r => r <= 100).length; return c ? '<span><i class="sw-box" style="background:var(' + s.col + ')"></i>' + s.name + ': ' + c + ' h</span>' : ''; }).join('');
+    const none = SC.filter(s => !s.ranks.some(r => r <= 100)).map(s => s.name.toLowerCase() + ' (first hour #' + fmt(s.ranks[0]) + ')');
+    $('pkKey').innerHTML = parts + '<span><i class="sw-box" style="background:var(--curve)"></i>Modeled days</span>' + (none.length ? '<span>Not in the top 100: ' + none.join(', ') + '</span>' : '');
+  } buildPanels(); buildTable(); attachPanels();
+  new ResizeObserver(drawAll).observe(document.querySelector('.wrap'));
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+  new MutationObserver(drawAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts) document.fonts.ready.then(drawAll);
+  window.__ldc = { yr, SC: SC.map(s => ({ name: s.name, ranks: [s.ranks[0], s.ranks[23]] })) };
+  drawAll();
+})();
+</script>
+
+</body></html>
