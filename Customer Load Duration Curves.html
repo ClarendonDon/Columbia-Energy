@@ -1,0 +1,409 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Customer Load Duration Curves</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: same control-room console as Grid Response Simulator, Load Duration Curves and Customer Load Profiles. Controls, shape comparison, rate classes, then one curve per customer type and a summary table. */
+:root{
+  --bg:#F2F4F7; --surface:#FFFFFF; --sunk:#E8ECF1; --fg:#121821; --muted:#566273; --line:#D5DBE3; --accent:#1D5BC4;
+  --res1:#1D5BC4; --res2:#6E9BE6; --sc1:#B4570F; --sc2:#D9822E; --sc3:#E8A962; --sc4:#C46A3A; --lc1:#6B3FA0; --lc2:#9A6BCB; --lc3:#4F2C7A;
+  --cres:#1D5BC4; --csc:#D06A1B; --clci:#7A4AB0;
+  --summer:#D06A1B; --winter:#2D8BD8; --spring:#2E9B5A; --heat:#C2408A; --rest:#A9B3C1; --mark:#121821;
+  --display:'Space Grotesk','Segoe UI',system-ui,sans-serif; --body:Inter,system-ui,-apple-system,sans-serif; --mono:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542; --accent:#6FA3FF;
+  --res1:#5B93F0; --res2:#9DBDF5; --sc1:#E07A2C; --sc2:#F09A4E; --sc3:#F5C185; --sc4:#E8895A; --lc1:#9C72D6; --lc2:#C2A2EC; --lc3:#7C55B8;
+  --cres:#5B93F0; --csc:#F08A3E; --clci:#A47FDB; --summer:#F08A3E; --winter:#5DB0F5; --spring:#55C985; --heat:#F06FB4; --rest:#4A5666; --mark:#E5EAF1; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542; --accent:#6FA3FF;
+  --res1:#5B93F0; --res2:#9DBDF5; --sc1:#E07A2C; --sc2:#F09A4E; --sc3:#F5C185; --sc4:#E8895A; --lc1:#9C72D6; --lc2:#C2A2EC; --lc3:#7C55B8;
+  --cres:#5B93F0; --csc:#F08A3E; --clci:#A47FDB; --summer:#F08A3E; --winter:#5DB0F5; --spring:#55C985; --heat:#F06FB4; --rest:#4A5666; --mark:#E5EAF1; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:-.01em} h2{font-size:18px;font-weight:600} h3{font-size:15px;font-weight:600}
+.lede{margin:4px 0 0;color:var(--muted);max-width:78ch}
+button{font:inherit;cursor:pointer}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{background:var(--surface);color:var(--fg);border:0;padding:8px 12px;font-weight:600;font-size:14px;min-height:40px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.btn{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px}
+.btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg button:focus-visible,.btn:focus-visible,.lg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl-label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ctl{display:flex;flex-direction:column;gap:4px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.sub-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.chart-box{position:relative;height:380px;border-radius:8px;background:var(--sunk);overflow:hidden}
+.chart-box.small{height:200px}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.lg{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--line);border-radius:6px;padding:4px 10px;color:var(--fg);font-size:13px;min-height:34px;font-weight:600}
+button.lg[aria-pressed="false"]{opacity:.45}
+button.lg[aria-pressed="false"] span:last-child{text-decoration:line-through}
+.sw-box{width:12px;height:12px;border-radius:2px;display:inline-block;flex:none}
+.keys{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.sw-line{width:18px;height:0;border-top:2px dashed var(--mark);display:inline-block}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:980px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.grid3{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:981px){.grid3.gN{grid-template-columns:repeat(var(--cols),minmax(0,1fr))}}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card .ph h3{display:flex;align-items:center;gap:8px}
+.chip{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mini .v{font-family:var(--mono);font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mini .s{font-size:11.5px;color:var(--muted)}
+.cls-head{display:flex;align-items:center;gap:10px;margin-top:4px}
+.cls-head h3{font-size:16px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
+.tip b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tip .row{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.tip .row span:first-child{display:inline-flex;align-items:center;gap:6px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:1000px}
+th{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:10px;border-bottom:1px solid var(--line);background:var(--sunk);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;font-family:var(--body)}
+tr.cls td{background:var(--sunk);font-weight:700} tr.cls td:first-child{font-family:var(--display)}
+tr:last-child td{border-bottom:0}
+td.ind{padding-left:28px}
+.pn{display:inline-flex;align-items:center;gap:8px}
+.note{font-size:12.5px;color:var(--muted);margin:0;max-width:100ch}
+ul.note{padding-left:20px;display:flex;flex-direction:column;gap:4px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:14px">
+    <div>
+      <h1>Customer Load Duration Curves</h1>
+      <p class="lede">An 8,760-hour load duration curve for each of the nine customer types in the Grid Response Simulator territory. Every hour of every type adds up, with 6.5% delivery losses, to the same annual system curve as the Load Duration Curves page, and the four preset days match the Customer Load Profiles exactly.</p>
+    </div>
+    <div class="controls">
+      <div class="ctl"><span class="ctl-label" id="uL">Units</span>
+        <div class="seg" role="group" aria-labelledby="uL" id="units">
+          <button type="button" data-u="kw" aria-pressed="true">kW per customer</button>
+          <button type="button" data-u="mw" aria-pressed="false">MW, all customers</button>
+          <button type="button" data-u="pct" aria-pressed="false">% of own peak</button>
+        </div></div>
+      <div class="ctl"><span class="ctl-label" id="rL">Range</span>
+        <div class="seg" role="group" aria-labelledby="rL" id="range">
+          <button type="button" data-r="full" aria-pressed="true">Full year</button>
+          <button type="button" data-r="top" aria-pressed="false">Top 500 hours</button>
+        </div></div>
+      <div class="ctl"><span class="ctl-label">Preset days</span>
+        <button type="button" class="btn" id="presetBtn" aria-pressed="false">Highlight preset days</button></div>
+    </div>
+  </header>
+
+  <section class="panel" aria-labelledby="cmpH">
+    <div class="sub-head"><div>
+      <h2 id="cmpH">Curve shapes compared</h2>
+      <p class="hint">Each type's curve as a share of its own annual peak, so the shapes can be compared directly. A flat curve means steady round-the-clock use; a steep drop means a short, sharp peak. Hover to read every type at the same rank.</p>
+    </div></div>
+    <div class="legend" id="cmpLegend" role="group" aria-label="Customer types shown"></div>
+    <div class="chart-box" id="cmpBox"><canvas id="cmp" role="img" aria-label="Load duration curves of all nine customer types as a percent of each type's peak"></canvas></div>
+  </section>
+
+  <section class="panel" aria-labelledby="clsH">
+    <div class="sub-head"><div>
+      <h2 id="clsH">Rate classes</h2>
+      <p class="hint">All customers in each rate class added together, at the meter. The dashed line marks the hour of the system's annual peak (Wed, Jul 23 at 17:00) and where it falls in each class's own curve.</p>
+    </div></div>
+    <div class="grid3" id="clsCards"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="typH">
+    <div class="sub-head"><div>
+      <h2 id="typH">Customer types</h2>
+      <p class="hint" id="typHint">Diversified demand for one average customer of each type, sorted from the highest hour of the year to the lowest. The dashed line marks the system peak hour.</p>
+    </div>
+    <div class="keys" id="typKeys"></div></div>
+    <div id="typeGroups" style="display:flex;flex-direction:column;gap:16px"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="tblH">
+    <h2 id="tblH">Annual statistics by class and customer type</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Class / customer type</th><th>Customers</th><th>Peak kW (each)</th><th>Minimum kW (each)</th><th>Annual kWh (each)</th><th>Load factor</th><th>kW at system peak</th><th>Coincidence factor</th><th>System peak rank</th><th>Hours ≥ 90% of peak</th><th>Annual GWh</th><th>Share of energy</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+  </section>
+
+  <p class="note">Illustrative extrapolation, not a load research study or planning tool.</p>
+  <ul class="note" style="margin:-8px 0 0">
+    <li>The year, calendar, preset dates (Jan 15, Apr 12, Jul 15, Jul 23), seasonal blending, weather factor and heat wave event are the same as on the Load Duration Curves page, so the system total is identical hour by hour: 5,450 MW peak, 68.1% load factor.</li>
+    <li>On the four preset days each type uses its Customer Load Profiles value exactly, including that page's hourly reconciliation factor.</li>
+    <li>Other days blend each type's own winter weekday, summer weekday and spring weekday shapes with the same seasonal weights the system uses. The spring weekday shape is the spring weekend profile with that type's weekend effect removed.</li>
+    <li>Weekend effects differ by type. Homes, laundromats and restaurants use more on weekends; small offices, manufacturing and campuses use much less; supermarkets and water plants barely change. The cuts are scaled by one factor per hour so that, added up, they match the system's weekend factor.</li>
+    <li>The day-to-day weather swing is shared out by sensitivity: in summer by the cooling sensitivities from Customer Load Profiles (18% single-family down to 2% water treatment), in winter by electric-heating sensitivity (20% single-family, 15% multifamily, 8% small retail or office, 1% to 6% for the rest).</li>
+    <li>A final hourly factor, applied equally to every type, makes the types plus losses equal the system hour. It stays between 0.96 and 1.04 across the year.</li>
+    <li>Coincidence factor is each type's demand in the system peak hour divided by its own annual peak. System peak rank is where that hour falls in the type's own curve. Load factor is average demand divided by peak demand.</li>
+    <li>Rooftop solar, home batteries, demand response, holidays and load growth are not included.</li>
+  </ul>
+</div>
+<script>
+const DATA={"loss":0.065,"targets":{"S":[3200,3050,2950,2900,2950,3150,3450,3800,4050,4250,4400,4500,4600,4650,4700,4750,4800,4850,4750,4550,4300,4000,3700,3450],"W":[3400,3250,3200,3200,3300,3600,4100,4600,4700,4500,4300,4200,4100,4050,4050,4150,4450,4900,5000,4850,4600,4300,3950,3650],"P":[2900,2750,2650,2600,2600,2650,2800,3000,3200,3350,3400,3450,3450,3400,3400,3450,3600,3850,3950,3850,3650,3450,3200,3000],"H":[3600,3400,3300,3250,3300,3550,3850,4250,4550,4750,4950,5050,5150,5200,5250,5300,5400,5450,5300,5100,4800,4500,4150,3850]},"counts":{"sf":830000,"mf":600000,"laund":2000,"market":900,"rest":8000,"retail":150000,"water":70,"mfg":260,"hosp":170},"recon":{"S":[1.0117,0.9947,0.982,0.9738,0.986,0.9963,0.9894,0.97,0.9781,0.9917,1.0094,0.9854,0.9835,0.9785,0.9797,0.9804,0.9818,0.9728,0.9686,0.9752,0.9868,0.982,0.9985,1.0096],"W":[0.9937,0.9794,0.9799,0.9802,0.9875,0.9885,0.9929,0.9863,1.0114,1.0128,1.016,0.9935,0.9738,0.9711,0.9826,0.9938,0.9678,0.9694,0.9959,1.0095,1.0208,1.0218,1.033,1.0243],"P":[1.0349,1.0192,1.002,0.9958,1.002,1.0001,1.0094,1.0021,1.0022,0.9963,0.9952,0.9889,0.9932,0.9954,1.0135,1.0299,1.0234,1.0082,1.0056,1.0056,1.0051,1.0195,1.0132,1.0177],"H":[1.0138,0.9883,0.9796,0.9735,0.9841,1.003,0.9907,0.9756,0.9902,1.0001,1.0261,0.9987,0.9935,0.9868,0.9858,0.9845,0.9931,0.981,0.9684,0.9791,0.9857,0.9879,0.9985,1.0025]},"types":[{"id":"sf","name":"Single-family home","cls":"res","cool":0.176,"n":830000,"kw":{"S":[1.5276,1.4424,1.3846,1.3536,1.3705,1.4247,1.4149,1.4259,1.4183,1.4081,1.393,1.4189,1.4752,1.5167,1.5871,1.657,1.728,1.8386,1.8888,1.8529,1.8256,1.7479,1.7175,1.6659],"W":[1.7588,1.6747,1.6364,1.6369,1.6986,1.8287,1.9262,2.0613,1.9115,1.6712,1.4326,1.3511,1.3049,1.2722,1.2872,1.3515,1.6453,2.026,2.1711,2.1501,2.1028,2.013,1.942,1.8745],"P":[1.3764,1.2943,1.2425,1.2049,1.1923,1.2101,1.2314,1.2426,1.2327,1.2154,1.1943,1.1867,1.1621,1.1447,1.1655,1.205,1.3509,1.5728,1.6794,1.6894,1.6283,1.5599,1.4793,1.4146],"H":[1.8002,1.6853,1.6243,1.5913,1.6086,1.6867,1.6661,1.6866,1.6884,1.6701,1.6653,1.6913,1.7525,1.7987,1.8782,1.9566,2.0554,2.1804,2.2207,2.1876,2.1444,2.0679,2.0198,1.9452]}},{"id":"mf","name":"Multifamily apartment","cls":"res","cool":0.16,"n":600000,"kw":{"S":[0.8093,0.7659,0.7365,0.7206,0.7296,0.7671,0.7619,0.7857,0.763,0.7437,0.7167,0.739,0.7671,0.7926,0.823,0.853,0.8837,0.9436,0.9783,0.9655,0.9473,0.9034,0.8887,0.8784],"W":[0.8545,0.8129,0.8035,0.8037,0.8197,0.8897,0.9333,0.9863,0.89,0.79,0.7011,0.6656,0.6427,0.6409,0.6485,0.6658,0.8227,0.9984,1.0756,1.07,1.0412,1.0014,0.9607,0.9219],"P":[0.7969,0.7542,0.7114,0.6971,0.7014,0.7001,0.7066,0.7115,0.7116,0.6974,0.6768,0.6725,0.6754,0.6669,0.679,0.7003,0.7778,0.8872,0.9453,0.9452,0.9147,0.8768,0.8308,0.8142],"H":[0.9408,0.8828,0.8522,0.8356,0.8447,0.8959,0.8849,0.9167,0.8959,0.8701,0.8451,0.8689,0.8989,0.9272,0.9606,0.9935,1.0368,1.1038,1.1345,1.1244,1.0976,1.0543,1.0309,1.0117]}},{"id":"laund","name":"Laundromat","cls":"sc","cool":0.048,"n":2000,"kw":{"S":[2.0233,1.9895,1.964,1.9476,1.9719,2.9888,7.9156,15.5201,20.0128,23.9782,26.2855,25.659,24.6949,23.6598,23.6894,23.7073,24.6541,25.3312,25.2222,23.5811,20.1898,15.7115,5.9912,3.0289],"W":[1.9873,1.9587,1.9598,1.9603,1.9751,2.9655,8.9362,16.7663,21.6333,25.4321,27.4023,26.7942,25.3578,24.3848,24.6723,24.9531,25.2026,26.1438,26.8601,25.3475,21.8348,17.3709,6.1979,3.0729],"P":[2.0698,2.0383,2.004,1.9916,2.0039,3.0004,8.075,18.037,25.1661,29.6489,31.4692,31.2702,30.4827,29.623,29.2184,29.6912,29.5052,28.1295,26.186,23.3797,20.1027,14.2734,5.066,3.0531],"H":[2.1248,2.0716,2.0532,2.0404,2.0627,3.1533,8.3064,16.3595,21.2312,25.3438,28.0026,27.2553,26.1445,25.0055,24.982,24.9475,26.1329,26.7718,26.4268,24.8103,21.1348,16.5649,6.2788,3.1518]}},{"id":"market","name":"Supermarket","cls":"sc","cool":0.08,"n":900,"kw":{"S":[141.1272,144.237,139.4453,136.3304,140.0062,138.9783,156.4314,175.9101,191.0314,202.8922,214.0387,214.4357,217.6813,218.3979,220.494,222.4837,223.7132,220.7437,216.1906,210.4161,201.8977,187.2128,167.1555,150.2338],"W":[129.3736,123.8704,122.1139,121.2357,123.0684,128.7037,145.8985,165.0985,178.71,183.6764,187.0914,184.7874,181.1269,180.6278,182.7578,184.8376,181.8189,184.8094,188.9468,185.8815,180.374,169.1518,153.7068,140.9867],"P":[123.1917,117.5308,113.6861,112.0589,113.6835,117.1942,131.4211,149.106,163.1137,170.4811,175.8571,178.4239,181.0485,181.4409,184.7356,187.7252,186.5487,182.8415,179.561,173.9453,166.3898,157.3951,139.4556,128.7176],"H":[152.7323,154.7742,150.2248,147.1876,150.9212,151.1078,169.1685,191.0869,208.85,220.9954,234.9836,234.731,237.4955,237.8683,239.6252,241.2718,244.3721,240.421,233.4318,228.1436,217.8011,203.4083,180.5276,161.1026]}},{"id":"rest","name":"Restaurant","cls":"sc","cool":0.08,"n":8000,"kw":{"S":[6.07,4.9737,4.91,4.8689,4.9298,7.9701,13.8522,19.4001,23.4754,27.7663,31.918,40.3212,43.9021,40.0396,34.623,32.8255,36.5246,45.2344,50.4445,48.9762,42.215,32.8764,21.9679,10.0964],"W":[5.9619,4.8968,4.8995,4.9008,5.9253,8.8966,15.8866,21.6975,25.2844,27.3464,31.4969,36.9575,39.8479,36.1256,31.0688,31.8,33.3035,43.2724,50.0153,48.8174,41.7708,32.3099,20.6595,9.2188],"P":[6.2093,5.0959,5.01,4.9791,5.0099,6.0007,10.0938,16.0329,24.0536,31.8805,35.1714,40.4673,42.491,38.8802,33.931,32.5646,36.1676,45.0071,50.5015,48.6299,42.9996,34.1339,24.3166,12.2123],"H":[6.5691,5.337,5.2896,5.2567,5.3141,8.6657,14.9801,21.0738,25.6651,30.2438,35.0414,44.1375,47.8983,43.6092,37.6271,35.5975,39.8975,49.2666,54.4674,53.1024,45.5402,35.7205,23.7253,10.8268]}},{"id":"retail","name":"Small retail or office","cls":"sc","cool":0.096,"n":150000,"kw":{"S":[1.2747,1.1937,1.1588,1.1491,1.1832,1.3948,2.0778,3.2592,4.3332,5.1665,5.784,5.9024,6.0188,6.1155,6.1232,6.0004,5.626,4.8153,3.7872,3.0037,2.2104,1.7872,1.5378,1.4135],"W":[1.3911,1.3124,1.2935,1.2938,1.3529,1.6607,2.6411,3.8562,5.0063,5.2768,5.4256,5.3052,5.2001,5.1858,5.2469,5.3066,5.0425,4.5463,3.6351,2.9678,2.2866,1.8597,1.6734,1.516],"P":[1.2212,1.1415,1.1222,1.1153,1.1222,1.2001,1.4131,1.8237,2.3452,2.8493,3.1051,3.2239,3.238,3.245,3.2431,3.2132,2.927,2.4903,2.1118,1.6894,1.4072,1.3152,1.2462,1.2212],"H":[1.4,1.2999,1.2668,1.259,1.2943,1.539,2.2803,3.5929,4.8075,5.7109,6.4441,6.5567,6.664,6.7594,6.7531,6.6035,6.2365,5.3222,4.1498,3.305,2.4199,1.9706,1.6854,1.5382]}},{"id":"water","name":"Water treatment plant","cls":"lci","cool":0.016,"n":70,"kw":{"S":[1365.7474,1293.159,1256.9716,1246.4492,1281.7466,1394.764,1583.1138,1697.506,1711.7513,1685.8102,1665.5529,1596.2952,1593.2214,1604.7159,1626.3217,1666.7648,1728.0455,1770.4637,1791.9026,1755.4177,1677.5466,1571.1541,1497.8092,1433.6828],"W":[1291.7491,1234.0033,1215.0641,1215.3959,1244.312,1344.3707,1548.9432,1676.6275,1719.3377,1661.0382,1605.3241,1539.8953,1499.6531,1495.5203,1522.9819,1570.1255,1587.2622,1667.3072,1752.827,1736.2664,1674.0998,1573.6006,1487.4851,1393.068],"P":[1293.5958,1223.0053,1182.3516,1175.0605,1192.3446,1240.15,1372.7548,1523.1261,1643.665,1673.7276,1652.0815,1602.0767,1589.19,1592.6348,1621.5546,1668.3942,1698.8747,1734.1458,1769.8665,1729.5984,1648.419,1570.0764,1438.7312,1343.353],"H":[1390.4662,1305.4007,1273.8941,1265.9689,1299.7963,1426.6276,1610.5624,1734.6875,1760.5167,1727.4143,1720.1788,1643.8292,1635.2362,1644.2057,1662.6938,1700.4058,1775.7637,1814.0155,1820.1516,1790.5226,1702.4462,1605.9121,1521.7715,1446.2981]}},{"id":"mfg","name":"Light manufacturing plant","cls":"lci","cool":0.032,"n":260,"kw":{"S":[1992.9795,1949.6858,1914.9177,1898.8875,1942.3391,2112.0712,2443.9319,2541.409,2611.6434,2677.4633,2745.6387,2680.1994,2606.1955,2661.4801,2694.2077,2696.2371,2670.6158,2597.3286,2489.2917,2486.8417,2486.7162,2454.9284,2166.8306,2009.1752],"W":[1907.814,1870.5923,1861.7918,1862.3001,1896.0944,2046.2113,2422.706,2564.2538,2680.1441,2683.9947,2692.4739,2632.7243,2502.6678,2573.4603,2603.8077,2633.4383,2564.7834,2520.348,2509.7296,2513.5485,2521.3576,2493.2373,2200.2384,1987.1706],"P":[1573.0125,1538.9483,1502.9893,1493.7209,1502.9554,1510.1826,1554.4429,1593.27,1623.6203,1633.877,1642.1292,1631.7448,1628.9197,1632.4507,1662.0934,1688.9917,1657.938,1623.2411,1598.9135,1578.7613,1557.957,1570.0764,1560.3141,1557.0683],"H":[2061.0042,1999.137,1971.2603,1958.9966,2000.7101,2194.3425,2525.4602,2637.9738,2728.3454,2786.7458,2880.3452,2803.4742,2717.0482,2769.9198,2797.8399,2793.9739,2787.5803,2703.1296,2568.3543,2576.5198,2563.3682,2548.7532,2236.1653,2058.7734]}},{"id":"hosp","name":"Hospital or large office campus","cls":"lci","cool":0.064,"n":170,"kw":{"S":[1568.0803,1512.0013,1473.0136,1460.6827,1488.798,1554.1656,1662.2694,1765.4062,1878.0357,1963.4731,2039.0405,2020.0032,2035.7829,2035.2495,2037.8007,2029.5312,2002.9619,1935.8367,1859.7043,1804.1793,1756.49,1669.3513,1637.6047,1605.3209],"W":[1510.3528,1469.0516,1460.0367,1460.4354,1481.3238,1532.1872,1648.2344,1755.5276,1871.044,1904.117,1920.2927,1877.6788,1840.4833,1825.7002,1837.4039,1848.3756,1790.5091,1773.9373,1782.7048,1756.4556,1725.1394,1665.5643,1632.1017,1587.6878],"P":[1500.5711,1457.4146,1422.8299,1414.0558,1422.7978,1440.1742,1503.974,1563.2083,1623.6203,1653.8023,1671.9861,1671.3022,1678.5819,1682.2205,1702.6323,1719.8879,1688.6405,1643.4056,1608.9696,1578.7613,1537.8544,1529.2952,1499.5226,1485.8299],"H":[1671.8845,1598.424,1563.3728,1553.6467,1581.0908,1664.7733,1770.9846,1889.3069,2022.7921,2106.9814,2205.408,2178.4292,2188.1835,2183.8538,2181.8025,2168.3128,2155.5127,2077.1631,1978.2673,1927.2008,1866.7768,1786.8933,1742.4084,1695.9558]}}]};
+function buildModel(D){
+  const LOSS=D.loss, KEYS=['W','P','S','H'];
+  const MLEN=[31,28,31,30,31,30,31,31,30,31,30,31];
+  const doy=(m,d)=>MLEN.slice(0,m).reduce((a,b)=>a+b,0)+d-1;
+  const T=D.targets, SUMMER=T.S, WINTER=T.W, SPRING_WE=T.P;
+  const HEAT=SUMMER.map(v=>Math.round(v*1.12/50)*50);
+  const WE=[.97,.97,.97,.97,.97,.97,.88,.88,.88,.88,.90,.90,.90,.90,.90,.90,.90,.95,.95,.95,.95,.97,.97,.97];
+  const SPRING_WD=SPRING_WE.map((v,h)=>v/WE[h]);
+  function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  const R=rng(5710);
+  const gauss=()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+  const PRESET={[doy(0,15)]:'W',[doy(3,12)]:'P',[doy(6,15)]:'S',[doy(6,23)]:'H'};
+  const heatDay=doy(6,23);
+  /* Type weekend/weekday ratios by period: night 0-5, morning 6-9, day 10-16, evening 17-20, late 21-23 */
+  const WEP={sf:[1,1.02,1.08,1.02,1.01],mf:[1,1.02,1.06,1.02,1.01],laund:[1,1.1,1.15,1.05,1],market:[1,1,1.04,1.02,1],rest:[1,1.05,1.06,1.06,1.03],retail:[.9,.62,.6,.75,.88],water:[.99,.96,.98,.99,.99],mfg:[.7,.55,.52,.55,.65],hosp:[.92,.78,.75,.85,.9]};
+  const HEATSENS={sf:.2,mf:.15,laund:.03,market:.04,rest:.05,retail:.08,water:.01,mfg:.03,hosp:.06};
+  const per=h=>h<6?0:h<10?1:h<17?2:h<21?3:4;
+  const types=D.types.map(t=>{
+    const sh={}; KEYS.forEach(k=>{sh[k]=t.kw[k].map((v,h)=>v*D.recon[k][h]);});
+    return {id:t.id,name:t.name,cls:t.cls,n:t.n,cool:t.cool,heat:HEATSENS[t.id],sh,kw:new Float64Array(8760)};
+  });
+  /* Scale each hour's weekend effects by one factor so that, summed over customers, they match the system weekend factor WE */
+  const alpha=[];
+  for(let h=0;h<24;h++){
+    const ratio=a=>{let num=0,den=0;types.forEach(t=>{const w=1+a*(WEP[t.id][per(h)]-1);num+=t.n*t.sh.P[h];den+=t.n*t.sh.P[h]/w;});return num/den;};
+    let lo=0,hi=3; for(let it=0;it<60;it++){const m=(lo+hi)/2; if(ratio(m)>WE[h]) lo=m; else hi=m;} alpha.push((lo+hi)/2);
+  }
+  types.forEach(t=>{t.we=alpha.map((a,h)=>1+a*(WEP[t.id][per(h)]-1)); t.sh.PW=t.sh.P.map((v,h)=>v/t.we[h]);});
+  const sys=new Float64Array(8760), src=new Int8Array(8760).fill(-1), recon=new Float64Array(8760);
+  const SRCI={W:0,P:1,S:2,H:3};
+  let e=0;
+  for(let day=0;day<365;day++){
+    e=0.7*e+Math.sqrt(1-0.49)*gauss()*0.025;
+    const mult=Math.min(1.06,Math.max(0.94,1+e));
+    const pk=PRESET[day];
+    if(pk){ for(let h=0;h<24;h++){const i=day*24+h; const tgt=pk==='H'?HEAT[h]:T[pk][h]; sys[i]=tgt; src[i]=SRCI[pk];
+        let tot=0; types.forEach(t=>{t.kw[i]=t.sh[pk][h]; tot+=t.n*t.kw[i];});
+        const f=tgt*1000/((1+LOSS)*tot); recon[i]=f; types.forEach(t=>{t.kw[i]*=f;}); } continue; }
+    const s=Math.cos(2*Math.PI*(day-doy(6,18))/365);
+    const wS=Math.pow(Math.max(0,s),1.5), wW=Math.pow(Math.max(0,-s),1.5), wSh=1-wS-wW;
+    const weekend=((3+day)%7)%6===0, nearHeat=Math.abs(day-heatDay)===1;
+    for(let h=0;h<24;h++){
+      const i=day*24+h;
+      let v=wW*WINTER[h]+wSh*SPRING_WD[h]+wS*SUMMER[h];
+      if(nearHeat) v=0.5*SUMMER[h]+0.5*HEAT[h]; else v*=mult;
+      if(weekend) v*=WE[h];
+      v*=1+(R()-0.5)*0.01;
+      v=Math.round(v/10)*10; sys[i]=v;
+      /* bottom-up for each type */
+      const base=types.map(t=>{let b=nearHeat?0.5*t.sh.S[h]+0.5*t.sh.H[h]:wW*t.sh.W[h]+wSh*t.sh.PW[h]+wS*t.sh.S[h]; if(weekend) b*=t.we[h]; return b;});
+      let num=0,den=0; types.forEach((t,k)=>{const sens=wS*t.cool+wW*t.heat+wSh*0.04; t._s=sens; num+=t.n*base[k]*sens; den+=t.n*base[k];});
+      const sbar=num/den; let tot=0;
+      types.forEach((t,k)=>{const b=nearHeat?base[k]:base[k]*(1+(mult-1)*t._s/sbar); t.kw[i]=b; tot+=t.n*b;});
+      const f=v*1000/((1+LOSS)*tot); recon[i]=f; types.forEach(t=>{t.kw[i]*=f;});
+    }
+  }
+  return {types,sys,src,recon,LOSS,doy,MLEN,alpha};
+}
+
+(() => {
+  const M = buildModel(DATA);
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const dateOf = (i) => { let m = 0, d = i; while (d >= M.MLEN[m]) { d -= M.MLEN[m]; m++; } return DOW[(3 + i) % 7] + ', ' + MONTHS[m] + ' ' + (d + 1); };
+  const when = (i) => dateOf(i / 24 | 0) + ' at ' + String(i % 24).padStart(2, '0') + ':00';
+  const PRESETS = [
+    { name: 'Winter weekday', col: '--winter' }, { name: 'Spring weekend', col: '--spring' },
+    { name: 'Summer weekday', col: '--summer' }, { name: 'Heat wave', col: '--heat' }];
+  const TCOL = { sf:'--res1', mf:'--res2', laund:'--sc1', market:'--sc2', rest:'--sc3', retail:'--sc4', water:'--lc1', mfg:'--lc2', hosp:'--lc3' };
+  const CLS = [
+    { id:'res', name:'Residential', col:'--cres' },
+    { id:'sc', name:'Small commercial', col:'--csc' },
+    { id:'lci', name:'Large commercial and industrial', col:'--clci' }];
+  let sysPk = 0; for (let i = 1; i < 8760; i++) if (M.sys[i] > M.sys[sysPk]) sysPk = i;
+  const totalE = M.types.reduce((a, t) => a + t.n * t.kw.reduce((x, y) => x + y, 0), 0);
+
+  function series(id, name, col, vals, n, cls) {
+    const order = Array.from({ length: 8760 }, (_, i) => i).sort((a, b) => vals[b] - vals[a] || a - b);
+    const rank = new Int32Array(8760); order.forEach((i, r) => { rank[i] = r; });
+    const peak = vals[order[0]], min = vals[order[8759]], sum = vals.reduce((a, b) => a + b, 0), avg = sum / 8760;
+    return { id, name, col, vals, n, cls, order, rank, peak, min, sum, avg, lf: avg / peak,
+      atSys: vals[sysPk], cf: vals[sysPk] / peak, sysRank: rank[sysPk] + 1,
+      over90: order.filter(i => vals[i] >= 0.9 * peak).length, on: true };
+  }
+  const TYPES = M.types.map(t => series(t.id, t.name, TCOL[t.id], t.kw, t.n, t.cls));
+  const CLASSES = CLS.map(c => { const v = new Float64Array(8760); let n = 0;
+    M.types.filter(t => t.cls === c.id).forEach(t => { n += t.n; for (let i = 0; i < 8760; i++) v[i] += t.n * t.kw[i] / 1000; });
+    const s = series(c.id, c.name, c.col, v, n, c.id); s.mwOnly = true; return s; });
+
+  let units = 'kw', range = 'full', presets = false;
+  const val = (s, i) => s.mwOnly ? (units === 'pct' ? 100 * s.vals[i] / s.peak : s.vals[i])
+    : units === 'mw' ? s.vals[i] * s.n / 1000 : units === 'pct' ? 100 * s.vals[i] / s.peak : s.vals[i];
+  const unitOf = (s) => units === 'pct' ? '%' : (s.mwOnly || units === 'mw') ? 'MW' : 'kW';
+  const dec = (s, v) => units === 'pct' ? 1 : unitOf(s) === 'MW' ? (v < 10 ? 2 : v < 100 ? 1 : 0) : (v < 10 ? 2 : v < 100 ? 1 : 0);
+  function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  function scaleFor(max) { const st = niceStep(max * 1.08 / 4); return { hi: Math.ceil(max * 1.08 / st) * st, st }; }
+  function fit(c) { const g = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return [g, W, H]; }
+  const nRanks = () => range === 'top' ? 500 : 8760;
+  function axes(g, L, pw, T, ph, sc, unit, n, compact) {
+    g.font = '500 11px ' + css('--mono'); g.fillStyle = css('--muted'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let v = 0; v <= sc.hi + 1e-9; v += sc.st) { const y = T + ph - v / sc.hi * ph;
+      g.beginPath(); g.moveTo(L, Math.round(y) + .5); g.lineTo(L + pw, Math.round(y) + .5); g.stroke();
+      g.fillText(fmt(v, sc.st < 1 ? (sc.st < .1 ? 2 : 1) : 0), L - 6, y); }
+    g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(unit, 4, 4);
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    const step = n === 500 ? 100 : (compact ? 4380 : 1000);
+    for (let r = 0; r <= n; r += step) { const x = L + r / n * pw; g.fillText(fmt(r), Math.min(Math.max(x, L + 12), L + pw - 14), T + ph + 6); }
+    g.fillText(compact ? 'hours' : 'hours of the year, highest to lowest', L + pw / 2, T + ph + (compact ? 20 : 22));
+  }
+
+  /* ---------- Bar-style duration curve for one series ---------- */
+  const views = [];
+  function drawBars(view) {
+    const { c, s } = view; if (!c.clientWidth) return;
+    const [g, W, H] = fit(c), n = nRanks(), unit = unitOf(s);
+    const L = 52, R = 10, T = 22, B = 40, pw = W - L - R, ph = H - T - B;
+    const sc = scaleFor(val(s, s.order[0]));
+    axes(g, L, pw, T, ph, sc, unit, n, true);
+    const y = (v) => T + ph - v / sc.hi * ph;
+    const cols = Math.max(1, Math.floor(pw)), per = n / cols;
+    g.fillStyle = css(presets ? '--rest' : s.col);
+    if (per >= 1) { for (let x = 0; x < cols; x++) { const r = Math.floor(x * per), v = val(s, s.order[r]); g.fillRect(L + x, y(v), 1, y(0) - y(v)); } }
+    else { const bw = pw / n; for (let r = 0; r < n; r++) { const v = val(s, s.order[r]); g.fillRect(L + r * bw + bw * .1, y(v), bw * .8, y(0) - y(v)); } }
+    if (presets) {
+      const bw = Math.max(1.5, pw / n);
+      for (let i = 0; i < 8760; i++) { const k = M.src[i]; if (k < 0) continue; const r = s.rank[i]; if (r >= n) continue;
+        const v = val(s, i); g.fillStyle = css(PRESETS[k].col); g.fillRect(L + r / n * pw, y(v), bw, y(0) - y(v)); }
+    }
+    /* System peak marker */
+    const r = s.rank[sysPk];
+    if (r < n) { const x = Math.round(L + (r + .5) / n * pw) + .5; g.strokeStyle = css('--mark'); g.lineWidth = 1.25; g.setLineDash([4, 3]);
+      g.beginPath(); g.moveTo(x, T - 4); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]);
+      g.font = '600 11px ' + css('--body'); g.fillStyle = css('--fg'); g.textBaseline = 'bottom';
+      g.textAlign = x > L + pw - 90 ? 'right' : 'left'; g.fillText(' system peak ', x, T - 4); }
+    else { g.font = '600 11px ' + css('--body'); g.fillStyle = css('--muted'); g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('system peak at rank ' + fmt(r + 1) + ' →', L + pw, T - 4); }
+    view.geo = { L, pw, n };
+  }
+  function hoverBars(view, ev) {
+    const { c, s, tip } = view, g = view.geo; if (!g) return;
+    const rect = c.getBoundingClientRect(), x = ev.clientX - rect.left;
+    if (x < g.L || x > g.L + g.pw) { tip.hidden = true; return; }
+    const r = Math.min(g.n - 1, Math.floor((x - g.L) / g.pw * g.n)), i = s.order[r], v = val(s, i), k = M.src[i];
+    const pct = 100 * s.vals[i] / s.peak;
+    tip.innerHTML = `<div class="row"><span>Rank</span><b>${fmt(r + 1)} of 8,760</b></div>
+      <div class="row"><span>Demand</span><b>${fmt(v, dec(s, v))} ${unitOf(s)}</b></div>` +
+      (units === 'pct' ? '' : `<div class="row"><span>Share of own peak</span><b>${fmt(pct, 1)}%</b></div>`) +
+      `<div>${when(i)}</div><div style="color:var(--muted)">${k >= 0 ? 'Preset: ' + PRESETS[k].name : 'Modeled day'}${i === sysPk ? ' · system peak hour' : ''}</div>`;
+    placeTip(tip, c, x, ev.clientY - rect.top);
+  }
+  function placeTip(tip, c, x, y) {
+    tip.hidden = false; const tw = tip.offsetWidth, th = tip.offsetHeight, W = c.clientWidth, H = c.clientHeight;
+    tip.style.left = Math.max(4, Math.min(W - tw - 4, x + 14 > W - tw ? x - tw - 14 : x + 14)) + 'px';
+    tip.style.top = Math.max(4, Math.min(H - th - 4, y - th / 2)) + 'px';
+  }
+  function card(s, parent, isClass) {
+    const el = document.createElement('div'); el.className = 'card';
+    el.innerHTML = `<div class="ph"><h3><i class="sw-box" style="background:var(${s.col})"></i>${s.name}</h3><span class="chip">${fmt(s.n)} customers</span></div>
+      <div class="mini"></div><div class="chart-box small"><canvas role="img" aria-label="Load duration curve, ${s.name}"></canvas><div class="tip" hidden></div></div>`;
+    parent.appendChild(el);
+    const view = { c: el.querySelector('canvas'), tip: el.querySelector('.tip'), s, mini: el.querySelector('.mini'), isClass };
+    view.c.addEventListener('pointermove', (e) => hoverBars(view, e));
+    view.c.addEventListener('pointerleave', () => { view.tip.hidden = true; });
+    views.push(view); return view;
+  }
+  function fillMini(view) {
+    const s = view.s, u = unitOf(s), pk = val(s, s.order[0]);
+    const peakTxt = units === 'pct' ? fmt(s.mwOnly ? s.peak : (units === 'mw' ? s.peak * s.n / 1000 : s.peak), 1) + (s.mwOnly ? ' MW' : ' kW') : fmt(pk, dec(s, pk)) + ' ' + u;
+    const eTxt = s.mwOnly ? fmt(s.sum / 1000, 0) + ' GWh' : units === 'mw' ? fmt(s.sum * s.n / 1e6, 0) + ' GWh' : s.sum >= 1e5 ? fmt(s.sum / 1000, 0) + ' MWh' : fmt(s.sum, 0) + ' kWh';
+    view.mini.innerHTML = [[peakTxt, 'Annual peak'], [fmt(100 * s.lf, 1) + '%', 'Load factor'], [s.cf.toFixed(2), 'Coincidence'], [eTxt, s.mwOnly || units === 'mw' ? 'Annual energy' : 'Annual, each']]
+      .map(([v, l]) => `<div><div class="v">${v}</div><div class="s">${l}</div></div>`).join('');
+  }
+
+  /* ---------- Build sections ---------- */
+  CLASSES.forEach(s => card(s, $('clsCards'), true));
+  CLS.forEach(c => {
+    const box = document.createElement('div'); box.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    box.innerHTML = `<div class="cls-head"><i class="sw-box" style="background:var(${c.col})"></i><h3>${c.name}</h3></div><div class="grid3 gN" style="--cols:${TYPES.filter(t => t.cls === c.id).length}"></div>`;
+    $('typeGroups').appendChild(box);
+    TYPES.filter(t => t.cls === c.id).forEach(t => card(t, box.querySelector('.grid3'), false));
+  });
+
+  /* ---------- Comparison chart ---------- */
+  const cmp = $('cmp'), cmpTip = document.createElement('div'); cmpTip.className = 'tip'; cmpTip.hidden = true; $('cmpBox').appendChild(cmpTip);
+  let cmpGeo = null;
+  TYPES.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lg'; b.setAttribute('aria-pressed', 'true');
+    b.innerHTML = `<i class="sw-box" style="background:var(${t.col})"></i><span>${t.name}</span>`;
+    b.onclick = () => { t.on = !t.on; b.setAttribute('aria-pressed', t.on); drawCmp(); }; $('cmpLegend').appendChild(b); });
+  function drawCmp() {
+    if (!cmp.clientWidth) return;
+    const [g, W, H] = fit(cmp), n = nRanks(), L = 52, R = 14, T = 22, B = 44, pw = W - L - R, ph = H - T - B;
+    const lo = range === 'top' ? 60 : 0, sc = { hi: 100, st: range === 'top' ? 10 : 20 };
+    const y = (v) => T + ph - (v - lo) / (sc.hi - lo) * ph;
+    g.font = '500 11px ' + css('--mono'); g.fillStyle = css('--muted'); g.strokeStyle = css('--line'); g.lineWidth = 1; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let v = lo; v <= 100; v += sc.st) { g.beginPath(); g.moveTo(L, Math.round(y(v)) + .5); g.lineTo(L + pw, Math.round(y(v)) + .5); g.stroke(); g.fillText(v + '%', L - 6, y(v)); }
+    g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('% of own peak', 4, 4);
+    g.textAlign = 'center'; const step = n === 500 ? 50 : 1000;
+    for (let r = 0; r <= n; r += step) g.fillText(fmt(r), Math.min(Math.max(L + r / n * pw, L + 12), L + pw - 14), T + ph + 6);
+    g.fillText('hours of the year, highest to lowest', L + pw / 2, T + ph + 24);
+    g.save(); g.beginPath(); g.rect(L, T - 2, pw, ph + 4); g.clip();
+    TYPES.filter(t => t.on).forEach(t => { g.strokeStyle = css(t.col); g.lineWidth = 2; g.beginPath();
+      const cols = Math.floor(pw);
+      for (let x = 0; x <= cols; x++) { const r = Math.min(n - 1, Math.floor(x / pw * n)), v = 100 * t.vals[t.order[r]] / t.peak;
+        x ? g.lineTo(L + x, y(v)) : g.moveTo(L + x, y(v)); } g.stroke(); });
+    g.restore();
+    cmpGeo = { L, pw, n, T, ph };
+  }
+  cmp.addEventListener('pointermove', (ev) => {
+    if (!cmpGeo) return; const rect = cmp.getBoundingClientRect(), x = ev.clientX - rect.left, { L, pw, n, T, ph } = cmpGeo;
+    if (x < L || x > L + pw) { cmpTip.hidden = true; return; }
+    const r = Math.min(n - 1, Math.floor((x - L) / pw * n));
+    drawCmp(); const g = cmp.getContext('2d'); g.strokeStyle = css('--muted'); g.lineWidth = 1; g.beginPath(); g.moveTo(Math.round(x) + .5, T); g.lineTo(Math.round(x) + .5, T + ph); g.stroke();
+    const rows = TYPES.filter(t => t.on).map(t => [t, 100 * t.vals[t.order[r]] / t.peak]).sort((a, b) => b[1] - a[1]);
+    cmpTip.innerHTML = `<div style="margin-bottom:2px">Rank <b>${fmt(r + 1)}</b> · ${fmt(100 * (r + 1) / 8760, 1)}% of the year</div>` +
+      rows.map(([t, v]) => `<div class="row"><span><i class="sw-box" style="background:var(${t.col})"></i>${t.name}</span><b>${fmt(v, 1)}%</b></div>`).join('');
+    placeTip(cmpTip, cmp, x, ev.clientY - rect.top);
+  });
+  cmp.addEventListener('pointerleave', () => { cmpTip.hidden = true; drawCmp(); });
+
+  /* ---------- Table ---------- */
+  function row(s, cls) {
+    const kwEach = s.mwOnly ? null : s;
+    const cells = s.mwOnly
+      ? [fmt(s.n), '', '', '', fmt(100 * s.lf, 1) + '%', fmt(s.atSys, 0) + ' MW', s.cf.toFixed(2), fmt(s.sysRank), fmt(s.over90), fmt(s.sum / 1000, 0), fmt(100 * s.sum * 1000 / totalE, 1) + '%']
+      : [fmt(s.n), fmt(s.peak, s.peak < 100 ? 2 : 0), fmt(s.min, s.min < 100 ? 2 : 0), fmt(s.sum, 0), fmt(100 * s.lf, 1) + '%', fmt(s.atSys, s.atSys < 100 ? 2 : 0), s.cf.toFixed(2), fmt(s.sysRank), fmt(s.over90), fmt(s.sum * s.n / 1e6, 0), fmt(100 * s.sum * s.n / totalE, 1) + '%'];
+    return `<tr class="${cls ? 'cls' : ''}"><td class="${cls ? '' : 'ind'}"><span class="pn"><i class="sw-box" style="background:var(${s.col})"></i>${s.name}</span></td>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  }
+  $('tbody').innerHTML = CLASSES.map(c => row(c, true) + TYPES.filter(t => t.cls === c.id).map(t => row(t, false)).join('')).join('');
+
+  /* ---------- Controls ---------- */
+  const HINTS = { kw: 'Diversified demand for one average customer of each type, sorted from the highest hour of the year to the lowest.',
+    mw: 'Demand for all customers of each type together, at the meter, sorted from the highest hour of the year to the lowest.',
+    pct: 'Each type as a share of its own annual peak, sorted from the highest hour of the year to the lowest.' };
+  function keys() {
+    $('typHint').textContent = HINTS[units] + ' The dashed line marks the system peak hour.';
+    $('typKeys').innerHTML = '<span><i class="sw-line"></i>System peak hour</span>' + (presets ? PRESETS.map(p => `<span><i class="sw-box" style="background:var(${p.col})"></i>${p.name}</span>`).join('') + '<span><i class="sw-box" style="background:var(--rest)"></i>Modeled days</span>' : '');
+  }
+  function drawAll() { keys(); views.forEach(v => { fillMini(v); drawBars(v); }); drawCmp(); }
+  document.querySelectorAll('#units button').forEach(b => b.onclick = () => { units = b.dataset.u; document.querySelectorAll('#units button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawAll(); });
+  document.querySelectorAll('#range button').forEach(b => b.onclick = () => { range = b.dataset.r; document.querySelectorAll('#range button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawAll(); });
+  $('presetBtn').onclick = () => { presets = !presets; $('presetBtn').setAttribute('aria-pressed', presets); drawAll(); };
+  let raf = 0; new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(drawAll); }).observe(document.body);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+  new MutationObserver(drawAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  drawAll();
+  window.__stats = TYPES.map(t => [t.id, +t.peak.toFixed(2), +(t.lf * 100).toFixed(1), +t.cf.toFixed(2), t.sysRank]);
+})();
+</script>
+
+</body></html>
