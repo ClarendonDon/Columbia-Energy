@@ -1,0 +1,499 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Demand vs. Energy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: same console as the load profile pages. Summary tiles, the demand/energy chart, definitions, a four-way comparison table, worked examples, formulas and references. */
+:root{
+  --bg:#F2F4F7; --surface:#FFFFFF; --sunk:#E8ECF1; --fg:#121821; --muted:#566273; --line:#D5DBE3; --accent:#1D5BC4;
+  --res1:#1D5BC4; --res2:#6E9BE6; --sc1:#B4570F; --sc2:#D9822E; --sc3:#E8A962; --sc4:#C46A3A; --lc1:#6B3FA0; --lc2:#9A6BCB; --lc3:#4F2C7A;
+  --cres:#1D5BC4; --csc:#D06A1B; --clci:#7A4AB0;
+  --summer:#D06A1B; --winter:#2D8BD8; --spring:#2E9B5A; --heat:#C2408A; --power:#1D5BC4; --energy:#D06A1B; --energy-lo:rgba(208,106,27,.16); --demand:#6B3FA0; --demand-lo:rgba(107,63,160,.12); --rest:#A9B3C1; --mark:#121821;
+  --display:'Space Grotesk','Segoe UI',system-ui,sans-serif; --body:Inter,system-ui,-apple-system,sans-serif; --mono:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542; --accent:#6FA3FF;
+  --res1:#5B93F0; --res2:#9DBDF5; --sc1:#E07A2C; --sc2:#F09A4E; --sc3:#F5C185; --sc4:#E8895A; --lc1:#9C72D6; --lc2:#C2A2EC; --lc3:#7C55B8;
+  --cres:#5B93F0; --csc:#F08A3E; --clci:#A47FDB; --summer:#F08A3E; --winter:#5DB0F5; --spring:#55C985; --heat:#F06FB4; --power:#7AAEFF; --energy:#F08A3E; --energy-lo:rgba(240,138,62,.18); --demand:#B08BE6; --demand-lo:rgba(176,139,230,.16); --rest:#4A5666; --mark:#E5EAF1; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E131A; --surface:#161D27; --sunk:#1D2632; --fg:#E5EAF1; --muted:#9BA7B7; --line:#2A3542; --accent:#6FA3FF;
+  --res1:#5B93F0; --res2:#9DBDF5; --sc1:#E07A2C; --sc2:#F09A4E; --sc3:#F5C185; --sc4:#E8895A; --lc1:#9C72D6; --lc2:#C2A2EC; --lc3:#7C55B8;
+  --cres:#5B93F0; --csc:#F08A3E; --clci:#A47FDB; --summer:#F08A3E; --winter:#5DB0F5; --spring:#55C985; --heat:#F06FB4; --power:#7AAEFF; --energy:#F08A3E; --energy-lo:rgba(240,138,62,.18); --demand:#B08BE6; --demand-lo:rgba(176,139,230,.16); --rest:#4A5666; --mark:#E5EAF1; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:-.01em} h2{font-size:18px;font-weight:600} h3{font-size:15px;font-weight:600}
+.lede{margin:4px 0 0;color:var(--muted);max-width:78ch}
+button{font:inherit;cursor:pointer}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{background:var(--surface);color:var(--fg);border:0;padding:8px 12px;font-weight:600;font-size:14px;min-height:40px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.btn{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px}
+.btn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg button:focus-visible,.btn:focus-visible,.lg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl-label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ctl{display:flex;flex-direction:column;gap:4px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.sub-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.chart-box{position:relative;height:380px;border-radius:8px;background:var(--sunk);overflow:hidden}
+.chart-box.small{height:200px}
+canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.lg{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--line);border-radius:6px;padding:4px 10px;color:var(--fg);font-size:13px;min-height:34px;font-weight:600}
+button.lg[aria-pressed="false"]{opacity:.45}
+button.lg[aria-pressed="false"] span:last-child{text-decoration:line-through}
+.sw-box{width:12px;height:12px;border-radius:2px;display:inline-block;flex:none}
+.keys{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.sw-line{width:18px;height:0;border-top:2px dashed var(--mark);display:inline-block}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:980px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.grid3{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:981px){.grid3.gN{grid-template-columns:repeat(var(--cols),minmax(0,1fr))}}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card .ph h3{display:flex;align-items:center;gap:8px}
+.chip{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mini .v{font-family:var(--mono);font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mini .s{font-size:11.5px;color:var(--muted)}
+.cls-head{display:flex;align-items:center;gap:10px;margin-top:4px}
+.cls-head h3{font-size:16px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
+.tip b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tip .row{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.tip .row span:first-child{display:inline-flex;align-items:center;gap:6px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:1000px}
+th{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:10px;border-bottom:1px solid var(--line);background:var(--sunk);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;font-family:var(--body)}
+tr.cls td{background:var(--sunk);font-weight:700} tr.cls td:first-child{font-family:var(--display)}
+tr:last-child td{border-bottom:0}
+td.ind{padding-left:28px}
+.pn{display:inline-flex;align-items:center;gap:8px}
+.note{font-size:12.5px;color:var(--muted);margin:0;max-width:100ch}
+ul.note{padding-left:20px;display:flex;flex-direction:column;gap:4px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tv{font-family:var(--mono);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ts{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.slider{display:flex;align-items:center;gap:10px;flex:1 1 260px;min-width:0}
+.slider input{flex:1;min-width:110px;accent-color:var(--energy)}
+.sl-val{font-family:var(--mono);font-size:13px;font-weight:700;white-space:nowrap;min-width:5ch}
+.sw-ln{width:18px;height:0;border-top:3px solid;display:inline-block;flex:none}
+.sw-dash{width:18px;height:0;border-top:2px dashed var(--mark);display:inline-block;flex:none}
+.chart-box.tall{height:420px}
+.chart-box{height:300px}
+@media (max-width:620px){.chart-box.tall{height:340px}.chart-box{height:260px}.mini{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.def h3{display:flex;align-items:center;gap:8px}
+.def dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:0}
+.def dt{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.def dd{margin:0;max-width:60ch}
+@media (max-width:460px){.def dl{grid-template-columns:minmax(0,1fr);gap:2px}.def dd{margin-bottom:8px}}
+.ex{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:95ch}
+.ex b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+.sw-ln.thin{border-top-width:1.5px}
+table{min-width:520px}
+table.loads{min-width:1100px}
+table.loads th{white-space:normal;vertical-align:bottom;line-height:1.3}
+td.how{white-space:normal;font-family:var(--body);text-align:left;color:var(--muted);font-size:13px;min-width:220px;max-width:300px}
+table.loads th:nth-child(2){text-align:left}
+.grid3f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:980px){.grid3f{grid-template-columns:minmax(0,1fr)}}
+.fcard h3{display:flex;align-items:center;gap:8px}
+.fx{font-family:var(--mono);font-size:19px;font-weight:700;display:block;line-height:2.6;word-spacing:.15em;padding:8px 14px;background:var(--sunk);border-radius:8px;font-variant-numeric:tabular-nums}
+.fx.sm{font-size:15px;padding:4px 14px}
+.fx sub{font-size:.62em}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.25;vertical-align:middle;margin:0 2px}
+.frac>span:first-child{border-bottom:2px solid var(--fg);padding:0 6px 2px}
+.frac>span:last-child{padding:2px 6px 0}
+.big{font-size:1.25em;font-weight:500}
+.vars{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:0;font-size:13.5px}
+.vars dt{font-family:var(--mono);font-weight:700}
+.vars dd{margin:0;color:var(--muted)}
+.work{margin:0;font-size:14px;border-left:3px solid var(--line);padding-left:10px}
+.work b{font-family:var(--mono)}
+.cite{margin:0;font-size:12px;color:var(--muted)}
+sup{font-size:.7em;line-height:0}
+sup a,.cite a{color:var(--accent);text-decoration:none;font-weight:600}
+.refs{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:8px;font-size:14px;max-width:110ch}
+.refs li{overflow-wrap:anywhere}
+.refs a{color:var(--accent)}
+[hidden]{display:none!important}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:14px">
+    <div>
+      <h1>Demand vs. Energy</h1>
+      <p class="lede">One summer weekday at a single small retail store, as its meter records it minute by minute. Demand is the store's rate of electricity use averaged over a fixed interval, usually 15 minutes, and the highest interval sets the demand charge. Energy is the total electricity it used over the day.</p>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </header>
+
+  <section class="panel" aria-labelledby="pH">
+    <div class="sub-head"><div>
+      <h2 id="pH">Demand and energy through the day (kW)</h2>
+      <p class="hint">The thin line is demand measured each minute. The purple steps are demand averaged over each interval. The shaded area is energy, and the area under the steps is exactly the same. Hover to read any interval.</p>
+    </div>
+    <button type="button" class="btn" id="avgBtn" aria-pressed="false">Equal-energy rectangle</button></div>
+    <div class="controls">
+      <div class="ctl"><span class="ctl-label" id="iL">Demand interval</span>
+        <div class="seg" role="group" aria-labelledby="iL" id="ivl">
+          <button type="button" data-l="15" aria-pressed="true">15 min</button>
+          <button type="button" data-l="30" aria-pressed="false">30 min</button>
+          <button type="button" data-l="60" aria-pressed="false">60 min</button>
+        </div></div>
+      <div class="slider"><label for="w0" class="ctl-label">Shade from</label><input type="range" id="w0" min="0" max="1425" step="15" value="540"><span class="sl-val" id="w0v"></span></div>
+      <div class="slider"><label for="w1" class="ctl-label">To</label><input type="range" id="w1" min="15" max="1440" step="15" value="1020"><span class="sl-val" id="w1v"></span></div>
+    </div>
+    <div class="keys">
+      <span><i class="sw-ln thin" style="border-color:var(--power)"></i>Demand, each minute (kW)</span>
+      <span><i class="sw-ln" style="border-color:var(--demand)"></i>Demand, each <span class="ivl-txt">15-minute</span> interval (kW)</span>
+      <span><i class="sw-box" style="background:var(--demand-lo);outline:1.5px solid var(--demand)"></i>Peak demand interval</span>
+      <span><i class="sw-box" style="background:var(--energy-lo)"></i>Energy used all day</span>
+      <span><i class="sw-box" style="background:var(--energy)"></i>Energy in the shaded window</span>
+      <span id="avgKey" hidden><i class="sw-dash"></i>Steady load with the same energy</span>
+    </div>
+    <div class="chart-box tall" id="pBox"><canvas id="pC" role="img" aria-label="One-minute demand with interval demand steps and shaded energy over 24 hours"></canvas><div class="tip" id="pTip" hidden></div></div>
+    <div class="mini" id="winStats"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="aH">
+    <div class="sub-head"><div>
+      <h2 id="aH">Loads that make up the curve</h2>
+      <p class="hint" id="aHint"></p>
+    </div></div>
+    <div class="table-wrap"><table class="loads">
+      <thead><tr><th>Load</th><th>As modeled</th><th>Rating<br>(kW)</th><th>1-minute<br>high (kW)</th><th>Peak <span class="ivl-txt">15-minute</span><br>demand (kW)</th><th>When</th><th id="thAtPk">At store peak<br>(kW)</th><th>Energy<br>(kWh)</th><th>Share of<br>energy</th></tr></thead>
+      <tbody id="lbody"></tbody>
+    </table></div>
+    <ul class="note">
+      <li>Lighting, plug loads and refrigeration are modeled as one combined load that follows the shape of the small retail or office profile. They are not separate appliances in this model.</li>
+      <li>After the loads are added up, each hour is scaled so its energy matches the small retail or office profile. Every load in that hour is scaled by the same factor, so a load's demand can sit above or below its rating.</li>
+      <li>The loads peak at different times, so their individual peak demands add up to more than the store's peak demand.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="dH">
+    <h2 id="dH">Reading the two quantities</h2>
+    <div class="grid2">
+      <div class="card def">
+        <div class="ph"><h3><i class="sw-ln" style="border-color:var(--demand)"></i>Demand, in kilowatts (kW)</h3></div>
+        <dl>
+          <dt>What it is</dt><dd>The rate of electricity use, averaged over a fixed interval, usually 15 minutes.<sup><a href="#ref-2">2</a>,<a href="#ref-4">4</a></sup></dd>
+          <dt>How it is measured</dt><dd>The meter counts the kWh used in each interval and divides by the interval's length: kWh ÷ 0.25 hours for a 15-minute interval.<sup><a href="#ref-5">5</a></sup> See the demand formula below.</dd>
+          <dt>On the chart</dt><dd>The height of each purple step.</dd>
+          <dt>Interval length</dt><dd id="dVs"></dd>
+          <dt>On a commercial bill</dt><dd>The demand charge, in $ per kW, applied to the single highest interval in the billing month. Some tariffs count only on-peak hours.<sup><a href="#ref-4">4</a>,<a href="#ref-6">6</a></sup></dd>
+        </dl>
+      </div>
+      <div class="card def">
+        <div class="ph"><h3><i class="sw-box" style="background:var(--energy)"></i>Energy, in kilowatt-hours (kWh)</h3></div>
+        <dl>
+          <dt>What it is</dt><dd>The total electricity used. One kW used for one hour is one kWh.<sup><a href="#ref-1">1</a></sup></dd>
+          <dt>How it is measured</dt><dd>The meter's running total, which is also the sum of every interval's kWh. See the energy formula below.</dd>
+          <dt>On the chart</dt><dd>The area under the one-minute demand line, which equals the area under the interval demand steps.</dd>
+          <dt>Versus demand</dt><dd id="dVsE"></dd>
+          <dt>On a commercial bill</dt><dd>The energy charge, in $ per kWh used.</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ph"><h3>The same day, measured four ways</h3></div>
+      <p class="hint">The interval length changes the peak demand. It never changes the energy.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Interval</th><th>Peak (kW)</th><th>When</th><th>Energy (kWh)</th><th>Load factor</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>Worked examples from this day</h3>
+      <ul class="ex" id="examples"></ul>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="fH">
+    <div class="sub-head"><div>
+      <h2 id="fH">Formulas</h2>
+      <p class="hint">Each formula is worked with this day's numbers at the <span class="ivl-txt">15-minute</span> interval selected above.</p>
+    </div></div>
+    <div class="grid3f">
+      <div class="card fcard">
+        <h3><i class="sw-ln" style="border-color:var(--demand)"></i>Demand</h3>
+        <div class="fx">D<sub>i</sub> = <span class="frac"><span>E<sub>i</sub></span><span>Δt</span></span></div>
+        <div class="fx sm">D<sub>peak</sub> = max ( D<sub>1</sub>, D<sub>2</sub>, …, D<sub>n</sub> )</div>
+        <dl class="vars">
+          <dt>D<sub>i</sub></dt><dd>demand in interval <i>i</i>, kW</dd>
+          <dt>E<sub>i</sub></dt><dd>energy used in interval <i>i</i>, kWh</dd>
+          <dt>Δt</dt><dd>interval length in hours: 0.25 for 15 minutes, 0.5 for 30, 1 for 60</dd>
+          <dt>D<sub>peak</sub></dt><dd>peak demand, the highest interval, which sets the demand charge</dd>
+        </dl>
+        <p class="work" id="fwD"></p>
+        <p class="cite">Sources: <a href="#ref-2">2</a>, <a href="#ref-4">4</a>, <a href="#ref-5">5</a></p>
+      </div>
+      <div class="card fcard">
+        <h3><i class="sw-box" style="background:var(--energy)"></i>Total energy use</h3>
+        <div class="fx">E = <span class="big">Σ</span> E<sub>i</sub> = <span class="big">Σ</span> D<sub>i</sub> × Δt</div>
+        <div class="fx sm">D<sub>avg</sub> = <span class="frac"><span>E</span><span>T</span></span></div>
+        <dl class="vars">
+          <dt>E</dt><dd>total energy over the period, kWh</dd>
+          <dt>Σ</dt><dd>sum over all <i>n</i> intervals in the period</dd>
+          <dt>T</dt><dd>length of the period in hours: 24 for a day, about 730 for a month</dd>
+          <dt>D<sub>avg</sub></dt><dd>average demand over the period, kW</dd>
+        </dl>
+        <p class="work" id="fwE"></p>
+        <p class="cite">Source: <a href="#ref-1">1</a></p>
+      </div>
+      <div class="card fcard">
+        <h3><i class="sw-dash"></i>Load factor</h3>
+        <div class="fx">LF = <span class="frac"><span>D<sub>avg</sub></span><span>D<sub>peak</sub></span></span> = <span class="frac"><span>E</span><span>D<sub>peak</sub> × T</span></span></div>
+        <dl class="vars">
+          <dt>LF</dt><dd>load factor, between 0 and 100%</dd>
+          <dt>D<sub>avg</sub></dt><dd>average demand over the period, kW</dd>
+          <dt>D<sub>peak</sub></dt><dd>peak demand over the same period, kW</dd>
+          <dt>T</dt><dd>length of the period, hours</dd>
+        </dl>
+        <p class="work" id="fwL"></p>
+        <p class="cite">Source: <a href="#ref-3">3</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="rH">
+    <h2 id="rH">References</h2>
+    <ol class="refs">
+      <li id="ref-1">U.S. Energy Information Administration. “Measuring electricity.” <i>Electricity Explained.</i> <a href="https://www.eia.gov/energyexplained/electricity/measuring-electricity.php">eia.gov/energyexplained/electricity/measuring-electricity.php</a></li>
+      <li id="ref-2">U.S. Energy Information Administration. “Demand interval.” <i>Glossary.</i> The time period during which flow of electricity is measured, usually in 15-, 30- or 60-minute increments. <a href="https://www.eia.gov/tools/glossary/index.php?id=demand">eia.gov/tools/glossary</a></li>
+      <li id="ref-3">U.S. Energy Information Administration. “Load factor.” <i>Glossary.</i> The ratio of the average load to peak load during a specified time interval. <a href="https://www.eia.gov/tools/glossary/index.php?id=load+factor">eia.gov/tools/glossary</a></li>
+      <li id="ref-4">National Renewable Energy Laboratory and Clean Energy Group (J. McLaren, N. Laws, K. Anderson, S. Mullendore). <i>Identifying Potential Markets for Behind-the-Meter Battery Energy Storage: A Survey of U.S. Demand Charges.</i> NREL/BR-6A20-68963, August 2017. <a href="https://www.nrel.gov/docs/fy17osti/68963.pdf">nrel.gov/docs/fy17osti/68963.pdf</a></li>
+      <li id="ref-5">Darghouth, N., G. Barbose, A. Mills, R. Wiser, P. Gagnon and L. Bird. <i>Exploring Demand Charge Savings from Commercial Solar.</i> Lawrence Berkeley National Laboratory and National Renewable Energy Laboratory, July 2017. <a href="https://eta-publications.lbl.gov/sites/default/files/comdemandcharge-briefing.pdf">eta-publications.lbl.gov</a></li>
+      <li id="ref-6">New York State Energy Research and Development Authority. <i>How Energy Storage Can Reduce Electricity Costs for Commercial Energy Users.</i> <a href="https://www.nyserda.ny.gov/-/media/Project/Nyserda/Files/Programs/Energy-Storage/How-Energy-Storage-Can-Reduce-Electricity-Costs-for-Commercial-Energy-Users.pdf">nyserda.ny.gov</a></li>
+    </ol>
+    <p class="hint">Load data: small retail or office summer weekday profile from the Customer Load Profiles page in this series. The store's minute-by-minute data is illustrative.</p>
+  </section>
+
+  <p class="note">Illustrative store, not metered data.</p>
+  <ul class="note" style="margin:-8px 0 0">
+    <li>One-minute demand is built for illustration from typical small-store loads: lighting, plug loads and refrigeration that follow the small retail or office profile; a 3.4 kW rooftop air-conditioning compressor that cycles on and off in 13-minute cycles, running more of each cycle as the afternoon heats up; supply fans while the store is open from 07:00 to 20:00; all lights and units starting together at 07:00; and a second unit overlapping a walk-in cooler defrost just after 14:00. Overnight the compressor runs briefly to hold temperature, which is why one-minute demand spikes overnight even when interval demand stays low.</li>
+    <li>Each hour is then scaled so its energy equals that hour of the small retail or office summer weekday profile in the Customer Load Profiles. The day totals 81.0 kWh.</li>
+    <li>Intervals are fixed clock blocks (14:00–14:15, 14:15–14:30 and so on). Some meters use rolling intervals instead, which can only find an equal or higher peak.</li>
+    <li>A demand charge uses the highest interval in the whole billing month; this page shows one day. Load factor is average demand divided by peak demand.</li>
+  </ul>
+</div>
+<script>
+function buildMinutes(KW) {
+  const Plin = (t) => { const h = Math.floor(t) % 24, f = t - Math.floor(t), a = KW[h], b = KW[(h + 1) % 24]; return a + (b - a) * f; };
+  let seed = 5710; const R = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const raw = new Float64Array(1440), NAMES = ['base', 'comp', 'fans', 'open', 'overlap'], parts = {}; NAMES.forEach(n => { parts[n] = new Float64Array(1440); });
+  for (let m = 0; m < 1440; m++) {
+    const t = (m + .5) / 60, open = t >= 7 && t < 20;
+    const c = { base: Plin(t) * 0.62, comp: 0, fans: 0, open: 0, overlap: 0 };   /* lights, plug loads, refrigeration */
+    const need = Math.min(1, Math.max(0, (Plin(t) - 2.2) / 3.6));
+    const duty = open ? 0.15 + 0.8 * need : 0.08;             /* rooftop unit compressor duty cycle */
+    if ((m % 13) / 13 < duty) c.comp = 3.4;                   /* 3.4 kW compressor, 13-minute cycles */
+    if (open) c.fans = 0.35;                                  /* supply fans */
+    if (t >= 7 && t < 7 + 6 / 60) c.open = 3.0;               /* opening: lights and all units start together */
+    if (t >= 14 && t < 14 + 9 / 60) c.overlap = 1.6;          /* afternoon: second unit and a walk-in cooler defrost overlap */
+    const nz = 1 + (R() - .5) * .05;
+    NAMES.forEach(n => { parts[n][m] = c[n] * nz; raw[m] += c[n] * nz; });
+  }
+  /* Scale each hour so its energy matches the hourly profile exactly */
+  const kw = new Float64Array(1440);
+  for (let h = 0; h < 24; h++) { const tgt = (KW[h] + KW[(h + 1) % 24]) / 2; let s = 0; for (let k = 0; k < 60; k++) s += raw[h * 60 + k] / 60;
+    for (let k = 0; k < 60; k++) { kw[h * 60 + k] = raw[h * 60 + k] * tgt / s; NAMES.forEach(n => { parts[n][h * 60 + k] *= tgt / s; }); } }
+  kw.parts = parts;
+  return kw;
+}
+
+(() => {
+  const KW = [1.29,1.187,1.138,1.119,1.167,1.39,2.056,3.161,4.238,5.124,5.838,5.816,5.919,5.984,5.999,5.883,5.524,4.684,3.668,2.929,2.181,1.755,1.535,1.427];
+  const MIN = buildMinutes(KW);
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const tm = (t) => { const m = Math.round(t * 60), h = Math.floor(m / 60), mm = m % 60; return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
+
+  /* Running total, exact: power is constant within each minute */
+  const CUM = new Float64Array(1441); for (let m = 0; m < 1440; m++) CUM[m + 1] = CUM[m] + MIN[m] / 60;
+  const Ecum = (t) => { const m = Math.min(1440, Math.max(0, t * 60)), i = Math.min(1439, Math.floor(m)); return CUM[i] + MIN[i] / 60 * (m - i); };
+  const DAY = CUM[1440], AVG = DAY / 24;
+  let m1 = 0; for (let m = 1; m < 1440; m++) if (MIN[m] > MIN[m1]) m1 = m;
+  function intervals(L) { const d = []; for (let s = 0; s < 1440; s += L) { const e = CUM[s + L] - CUM[s]; d.push({ s: s / 60, e: (s + L) / 60, kwh: e, kw: e / (L / 60) }); }
+    let pk = 0; d.forEach((x, i) => { if (x.kw > d[pk].kw) pk = i; }); const sorted = d.map(x => x.kw).sort((a, b) => b - a); return { L, d, pk, second: sorted[1] }; }
+  const IV = { 15: intervals(15), 30: intervals(30), 60: intervals(60) };
+  let L = 15, w0 = 9, w1 = 17, showAvg = false, hov = null;
+  const cur = () => IV[L];
+  const lab = (n) => n === 60 ? '60-minute' : n + '-minute';
+
+  /* ---------- Tiles, cards, table, examples ---------- */
+  /* ---------- Loads table ---------- */
+  const LOADS = [
+    { id: 'base', name: 'Lighting, plug loads and refrigeration', how: 'One combined load at 62% of the small retail profile’s height, all day', rate: null, col: '--res2' },
+    { id: 'comp', name: 'Rooftop air-conditioning compressor', how: 'Cycles on and off every 13 minutes; on for 15% to 95% of each cycle while open as the afternoon heats up, 8% overnight', rate: 3.4, col: '--demand' },
+    { id: 'fans', name: 'Supply fans', how: 'Run continuously while the store is open, 07:00–20:00', rate: 0.35, col: '--muted' },
+    { id: 'open', name: 'Opening start-up surge', how: 'All lights and units starting together, 07:00–07:06', rate: 3.0, col: '--energy' },
+    { id: 'overlap', name: 'Second unit and walk-in cooler defrost', how: 'Overlap from 14:00 to 14:09', rate: 1.6, col: '--heat' }];
+  function loads() {
+    const I = cur(), p = I.d[I.pk], n0 = Math.round(p.s * 60), PART = MIN.parts;
+    let sumPk = 0, sumAt = 0;
+    const rows = LOADS.map(ld => { const a = PART[ld.id]; let best = 0, bi = 0;
+      for (let s0 = 0; s0 < 1440; s0 += L) { let e = 0; for (let j = 0; j < L; j++) e += a[s0 + j]; e /= L; if (e > best) { best = e; bi = s0; } }
+      const hi1 = Math.max(...a); let at = 0; for (let j = 0; j < L; j++) at += a[n0 + j]; at /= L; const en = a.reduce((x, y) => x + y / 60, 0);
+      sumPk += best; sumAt += at;
+      return `<tr><td><span class="pn"><i class="sw-box" style="background:var(${ld.col})"></i>${ld.name}</span></td><td class="how">${ld.how}</td><td>${ld.rate == null ? 'Varies' : fmt(ld.rate, 2)}</td><td>${fmt(hi1, 2)}</td><td><b>${fmt(best, 2)}</b></td><td>${tm(bi / 60)}–${tm((bi + L) / 60)}</td><td>${fmt(at, 2)}</td><td>${fmt(en, 1)}</td><td>${fmt(100 * en / DAY, 1)}%</td></tr>`; });
+    $('lbody').innerHTML = rows.join('') + `<tr class="cls"><td>Whole store</td><td class="how">All loads together, as the meter sees them</td><td></td><td>${fmt(MIN[m1], 2)}</td><td><b>${fmt(p.kw, 2)}</b></td><td>${tm(p.s)}–${tm(p.e)}</td><td>${fmt(sumAt, 2)}</td><td>${fmt(DAY, 1)}</td><td>100%</td></tr>`;
+    $('thAtPk').innerHTML = `At store peak,<br>${tm(p.s)}–${tm(p.e)} (kW)`;
+    $('aHint').textContent = `The store's curve is built from five modeled loads. Each load's peak demand is its own highest ${lab(L)} interval. Added up separately, those peaks come to ${fmt(sumPk, 2)} kW, but because they happen at different times the store's peak demand is ${fmt(p.kw, 2)} kW.`;
+  }
+
+  function tiles() { const I = cur(), p = I.d[I.pk];
+    $('tiles').innerHTML = [
+      ['Peak demand', fmt(p.kw, 2) + ' kW', `highest ${lab(L)} interval, ${tm(p.s)}–${tm(p.e)}`],
+      ['Energy used', fmt(DAY, 1) + ' kWh', 'the whole area under the line'],
+      ['Highest 1-minute demand', fmt(MIN[m1], 2) + ' kW', 'at ' + tm(m1 / 60) + ', averaged away in the interval'],
+      ['Average demand', fmt(AVG, 2) + ' kW', fmt(DAY, 1) + ' kWh ÷ 24 hours'],
+      ['Load factor', fmt(100 * AVG / p.kw, 0) + '%', 'average ÷ peak demand']]
+      .map(([k, v, s]) => `<div class="tile"><span class="ctl-label">${k}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`).join('');
+    const dt = L / 60, n = I.d.length;
+    $('fwD').innerHTML = `Peak interval ${tm(p.s)}–${tm(p.e)}: D = ${fmt(p.kwh, 3)} kWh ÷ ${fmt(dt, 2)} h = <b>${fmt(p.kw, 2)} kW</b>`;
+    $('fwE').innerHTML = `Sum of all ${n} intervals: E = <b>${fmt(DAY, 1)} kWh</b>. D<sub>avg</sub> = ${fmt(DAY, 1)} kWh ÷ 24 h = <b>${fmt(AVG, 2)} kW</b>`;
+    $('fwL').innerHTML = `LF = ${fmt(DAY, 1)} kWh ÷ (${fmt(p.kw, 2)} kW × 24 h) = <b>${fmt(100 * AVG / p.kw, 1)}%</b>`;
+    document.querySelectorAll('.ivl-txt').forEach(e => { e.textContent = lab(L); });
+    const p15 = IV[15].d[IV[15].pk];
+    $('dVs').textContent = `Short spikes are averaged out. One-minute demand at this store briefly reaches ${fmt(MIN[m1], 2)} kW, but its peak 15-minute demand is ${fmt(p15.kw, 2)} kW. A longer interval smooths more.`;
+    $('dVsE').textContent = `Energy is the same ${fmt(DAY, 1)} kWh whatever interval the meter uses. Demand says how fast, energy says how much.`;
+  }
+  const rows = [['1 minute', MIN[m1], m1 / 60, (m1 + 1) / 60]].concat([15, 30, 60].map(n => { const p = IV[n].d[IV[n].pk]; return [n + ' minutes', p.kw, p.s, p.e]; }));
+  $('tbody').innerHTML = rows.map(([n, kw, s, e]) => `<tr><td>${n}</td><td>${fmt(kw, 2)}</td><td>${tm(s)}–${tm(e)}</td><td>${fmt(DAY, 1)}</td><td>${fmt(100 * AVG / kw, 1)}%</td></tr>`).join('');
+  (() => { const I = IV[15], p = I.d[I.pk];
+    const o = I.d.find(x => x.s === 7), oMax = Math.max(...MIN.slice(420, 426));
+    $('examples').innerHTML = [
+      `From ${tm(p.s)} to ${tm(p.e)} the store uses <b>${fmt(p.kwh, 3)} kWh</b>. Divided by 0.25 hours, that is <b>${fmt(p.kw, 2)} kW</b>, the day's peak 15-minute demand.`,
+      `At ${tm(m1 / 60)} a second unit and a cooler defrost overlap and one-minute demand reaches <b>${fmt(MIN[m1], 2)} kW</b>. The overlap lasts 9 minutes, so the interval's average, and the demand the meter records, is lower.`,
+      `When the store opens at 07:00, everything starts at once and one-minute demand jumps to <b>${fmt(oMax, 2)} kW</b> for six minutes. The 07:00–07:15 demand is only <b>${fmt(o.kw, 2)} kW</b>, so the morning spike does not set the bill. The afternoon does.`,
+      `Measured over 30 minutes the peak is <b>${fmt(IV[30].d[IV[30].pk].kw, 2)} kW</b>; over 60 minutes it is <b>${fmt(IV[60].d[IV[60].pk].kw, 2)} kW</b>. Energy stays <b>${fmt(DAY, 1)} kWh</b> every time.`,
+      `Trimming only the peak interval helps less than it looks. The next-highest 15-minute interval is <b>${fmt(I.second, 2)} kW</b>, so cutting the peak interval alone would lower billing demand by just ${fmt(p.kw - I.second, 2)} kW. Lowering the demand charge means flattening the whole afternoon.`,
+      `A steady load of ${fmt(AVG, 2)} kW all day would use the same ${fmt(DAY, 1)} kWh with a peak demand ${fmt(100 * (1 - AVG / p.kw), 0)}% lower. Same energy charge, much smaller demand charge.`]
+      .map(t => `<li>${t}</li>`).join('');
+  })();
+
+  /* ---------- Chart helpers ---------- */
+  function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  function scaleFor(lo, hi) { const st = niceStep((hi - lo) * 1.12 / 4), a = Math.floor(lo / st) * st; return { lo: a, hi: Math.ceil((lo + (hi - lo) * 1.12) / st) * st, st }; }
+  function fit(c) { const g = c.getContext('2d'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return [g, W, H]; }
+  function frame(g, W, H, t0, t1, lo, hi, unit) {
+    const L0 = 50, R = 14, T = 26, B = 34, pw = W - L0 - R, ph = H - T - B, sc = scaleFor(lo, hi);
+    const x = (t) => L0 + (t - t0) / (t1 - t0) * pw, y = (v) => T + ph - (v - sc.lo) / (sc.hi - sc.lo) * ph;
+    g.font = '500 11px ' + css('--mono'); g.fillStyle = css('--muted'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let v = sc.lo; v <= sc.hi + 1e-9; v += sc.st) { const yy = Math.round(y(v)) + .5; g.beginPath(); g.moveTo(L0, yy); g.lineTo(L0 + pw, yy); g.stroke(); g.fillText(fmt(v, sc.st < 1 ? 1 : 0), L0 - 6, yy); }
+    g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(unit, 4, 4);
+    g.textAlign = 'center'; const span = t1 - t0, stp = span > 6 ? (pw < 420 ? 6 : 3) : span > 2 ? .25 : 5 / 60;
+    for (let h = Math.ceil(t0 / stp - 1e-9) * stp; h <= t1 + 1e-9; h += stp) { const xx = x(h); g.beginPath(); g.moveTo(Math.round(xx) + .5, T + ph); g.lineTo(Math.round(xx) + .5, T + ph + 4); g.stroke(); g.fillText(tm(h), Math.min(Math.max(xx, L0 + 16), L0 + pw - 16), T + ph + 8); }
+    return { L: L0, T, pw, ph, x, y, t0, t1 };
+  }
+  function label(g, text, x, y, align, base, col) {
+    g.font = '600 12px ' + css('--body'); const w = g.measureText(text).width + 12, h = 20;
+    const lx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x, ly = base === 'bottom' ? y - h : base === 'middle' ? y - h / 2 : y;
+    g.fillStyle = css('--surface'); g.globalAlpha = .92; g.fillRect(lx, ly, w, h); g.globalAlpha = 1;
+    g.fillStyle = css(col || '--fg'); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, lx + 6, ly + h / 2);
+  }
+  /* Area under minute-by-minute power, as steps */
+  function area(g, G, a, b) { const m0 = Math.round(a * 60), m1_ = Math.round(b * 60); g.beginPath(); g.moveTo(G.x(a), G.y(0));
+    for (let m = m0; m < m1_; m++) { g.lineTo(G.x(m / 60), G.y(MIN[m])); g.lineTo(G.x((m + 1) / 60), G.y(MIN[m])); } g.lineTo(G.x(b), G.y(0)); g.closePath(); }
+  const inIv = (t) => { const I = cur(); return I.d[Math.min(I.d.length - 1, Math.floor(t * 60 / L))]; };
+
+  /* ---------- Power and demand chart ---------- */
+  const pC = $('pC'); let GP = null;
+  function drawP() {
+    if (!pC.clientWidth) return; const [g, W, H] = fit(pC), G = frame(g, W, H, 0, 24, 0, MIN[m1], 'kW'); GP = G; const I = cur(), p = I.d[I.pk];
+    /* Peak interval band */
+    g.fillStyle = css('--demand-lo'); g.fillRect(G.x(p.s), G.T, Math.max(3, G.x(p.e) - G.x(p.s)), G.ph);
+    area(g, G, 0, 24); g.fillStyle = css('--energy-lo'); g.fill();
+    area(g, G, w0, w1); g.fillStyle = css('--energy'); g.globalAlpha = .5; g.fill(); g.globalAlpha = 1;
+    if (showAvg) { g.strokeStyle = css('--mark'); g.lineWidth = 1.5; g.setLineDash([6, 4]); g.strokeRect(G.x(0) + .5, G.y(AVG), G.x(24) - G.x(0) - 1, G.y(0) - G.y(AVG)); g.setLineDash([]);
+      label(g, 'Steady ' + fmt(AVG, 2) + ' kW × 24 h = ' + fmt(DAY, 1) + ' kWh', G.x(.3), G.y(AVG) - 3, 'left', 'bottom'); }
+    /* Minute power */
+    g.strokeStyle = css('--power'); g.globalAlpha = .75; g.lineWidth = 1; g.beginPath();
+    for (let m = 0; m < 1440; m++) { const yy = G.y(MIN[m]); m ? g.lineTo(G.x(m / 60), yy) : g.moveTo(G.x(0), yy); g.lineTo(G.x((m + 1) / 60), yy); } g.stroke(); g.globalAlpha = 1;
+    /* Demand steps */
+    g.strokeStyle = css('--demand'); g.lineWidth = 2.75; g.lineJoin = 'miter'; g.beginPath();
+    I.d.forEach((d, k) => { const yy = G.y(d.kw); k ? g.lineTo(G.x(d.s), yy) : g.moveTo(G.x(d.s), yy); g.lineTo(G.x(d.e), yy); }); g.stroke();
+    g.strokeStyle = css('--demand'); g.lineWidth = 1.5; g.strokeRect(G.x(p.s) + .5, G.T + .5, Math.max(3, G.x(p.e) - G.x(p.s)) - 1, G.ph - 1);
+    const ew = Ecum(w1) - Ecum(w0);
+    if (G.x(w1) - G.x(w0) > 70) label(g, fmt(ew, 1) + ' kWh', G.x((w0 + w1) / 2), G.y(1.2), 'center', 'middle');
+    const right = G.x(p.e) > G.L + G.pw * .55;
+    label(g, `Peak demand ${fmt(p.kw, 2)} kW, ${tm(p.s)}–${tm(p.e)}`, right ? G.x(p.s) - 6 : G.x(p.e) + 6, G.y(p.kw) + 2, right ? 'right' : 'left', 'top', '--demand');
+    label(g, `1-minute demand high ${fmt(MIN[m1], 2)} kW`, right ? G.x(p.s) - 6 : G.x(p.e) + 6, G.y(MIN[m1]) - 2, right ? 'right' : 'left', 'top', '--power');
+    if (hov != null) { const d = inIv(hov); g.strokeStyle = css('--fg'); g.lineWidth = 1.5; g.setLineDash([3, 3]); g.strokeRect(G.x(d.s) + .5, G.y(d.kw), G.x(d.e) - G.x(d.s), G.y(0) - G.y(d.kw)); g.setLineDash([]);
+      const xx = Math.round(G.x(hov)) + .5; g.strokeStyle = css('--muted'); g.lineWidth = 1; g.beginPath(); g.moveTo(xx, G.T); g.lineTo(xx, G.T + G.ph); g.stroke(); }
+  }
+
+  /* ---------- Hover ---------- */
+  const tipP = $('pTip');
+  function setHover(ev, c, G, tip) {
+    if (!G) return; const r = c.getBoundingClientRect(), x = ev.clientX - r.left;
+    if (x < G.L || x > G.L + G.pw) { clearHover(); return; }
+    hov = Math.min(23.999, Math.max(0, G.t0 + (x - G.L) / G.pw * (G.t1 - G.t0))); drawP();
+    const m = Math.floor(hov * 60), d = inIv(hov);
+    const html = `<div style="font-weight:600;margin-bottom:2px">${tm(m / 60)}</div>
+      <div class="row"><span><i class="sw-ln thin" style="border-color:var(--power)"></i>Demand this minute</span><b>${fmt(MIN[m], 2)} kW</b></div>
+      <div class="row"><span><i class="sw-box" style="background:var(--energy)"></i>Energy in ${tm(d.s)}–${tm(d.e)}</span><b>${fmt(d.kwh, 3)} kWh</b></div>
+      <div class="row"><span><i class="sw-ln" style="border-color:var(--demand)"></i>Demand = ${fmt(d.kwh, 3)} ÷ ${fmt(L / 60, 2)} h</span><b>${fmt(d.kw, 2)} kW</b></div>
+      <div class="row"><span><i class="sw-box" style="background:var(--energy-lo)"></i>Energy since 00:00</span><b>${fmt(Ecum(hov), 1)} kWh</b></div>`;
+    tip.innerHTML = html; tip.hidden = false;
+    const tw = tip.offsetWidth; let lx = x + 14; if (lx + tw > c.clientWidth - 6) lx = x - tw - 14; tip.style.left = Math.max(6, lx) + 'px'; tip.style.top = '30px';
+  }
+  function clearHover() { hov = null; tipP.hidden = true; drawP(); }
+  pC.addEventListener('pointermove', (e) => setHover(e, pC, GP, tipP));
+  pC.addEventListener('pointerleave', clearHover);
+
+  /* ---------- Controls ---------- */
+  const dur = (h) => { const m = Math.round(h * 60), hh = Math.floor(m / 60), mm = m % 60; return (hh ? hh + ' h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : ''); };
+  function win() {
+    $('w0v').textContent = tm(w0); $('w1v').textContent = tm(w1);
+    const e = Ecum(w1) - Ecum(w0), hrs = w1 - w0, I = cur(); let pk = null; I.d.forEach(d => { if (d.s >= w0 && d.e <= w1 && (!pk || d.kw > pk.kw)) pk = d; });
+    $('winStats').innerHTML = [[tm(w0) + '–' + tm(w1), 'Shaded window, ' + dur(hrs) + ', ' + Math.round(hrs * 60 / L) + ' intervals'], [fmt(e, 1) + ' kWh', 'Energy in the window'], [fmt(e / hrs, 2) + ' kW', 'Average demand in the window'], [fmt(pk.kw, 2) + ' kW', `Peak ${lab(L)} demand in the window`]]
+      .map(([v, s]) => `<div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+    drawP();
+  }
+  /* Sliders work in minutes and step by the demand interval */
+  function syncSliders() {
+    let a = Math.floor(w0 * 60 / L) * L, b = Math.ceil(w1 * 60 / L) * L;
+    if (b <= a) b = a + L; if (b > 1440) { b = 1440; a = Math.min(a, 1440 - L); }
+    w0 = a / 60; w1 = b / 60;
+    const s0 = $('w0'), s1 = $('w1');
+    s0.step = s1.step = L; s0.min = 0; s0.max = 1440 - L; s1.min = L; s1.max = 1440;
+    s0.value = a; s1.value = b;
+  }
+  $('w0').addEventListener('input', (e) => { const a = +e.target.value; w0 = a / 60; if (a >= w1 * 60) { w1 = (a + L) / 60; $('w1').value = a + L; } win(); });
+  $('w1').addEventListener('input', (e) => { const b = +e.target.value; w1 = b / 60; if (b <= w0 * 60) { w0 = (b - L) / 60; $('w0').value = b - L; } win(); });
+  $('avgBtn').addEventListener('click', () => { showAvg = !showAvg; $('avgBtn').setAttribute('aria-pressed', showAvg); $('avgKey').hidden = !showAvg; drawP(); });
+  $('ivl').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; L = +b.dataset.l; [...$('ivl').children].forEach(x => x.setAttribute('aria-pressed', x === b)); syncSliders(); tiles(); loads(); win(); });
+
+  syncSliders(); tiles(); loads(); win();
+  const redraw = () => { drawP(); };
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(redraw, 80); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts) document.fonts.ready.then(redraw);
+})();
+</script>
+
+</body></html>
