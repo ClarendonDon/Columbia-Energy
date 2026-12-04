@@ -406,4 +406,51 @@ function buildModel(D){
 })();
 </script>
 
+<!-- Course disclaimer: pop-up shown once per browser session, and repeated in full at the bottom of the page -->
+<style>
+#ce-disc{max-width:min(520px,calc(100vw - 32px));width:100%;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);font-family:var(--body);box-shadow:0 18px 48px rgba(0,0,0,.28)}
+#ce-disc::backdrop{background:rgba(8,12,18,.55)}
+#ce-disc .ce-in{padding:24px 24px 20px}
+#ce-disc .ce-tag{display:inline-block;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+#ce-disc h2{font-family:var(--display);font-size:21px;line-height:1.25;margin:0 0 12px}
+#ce-disc p{margin:0 0 12px;font-size:15px;line-height:1.55}
+#ce-disc .ce-ai{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+#ce-disc .ce-act{display:flex;justify-content:flex-end;margin-top:16px}
+#ce-disc button{font:600 15px var(--body);padding:10px 20px;min-height:44px;border:0;border-radius:8px;background:var(--fg);color:var(--bg);cursor:pointer}
+#ce-disc button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ce-foot{max-width:760px;margin:48px 0 0;padding:20px 0 0;border-top:1px solid var(--line);font-family:var(--body);font-size:13.5px;line-height:1.55;color:var(--muted)}
+.ce-foot h2{font-family:var(--display);font-size:15px;color:var(--fg);margin:0 0 8px}
+.ce-foot p{margin:0 0 8px}
+</style>
+<footer class="ce-foot" aria-label="Disclaimer">
+  <h2>For course use only, not a planning tool</h2>
+  <p>This tool is part of the teaching materials for Electrification and Decarbonization. It is meant to be used together with the lectures, readings and other course material, to help illustrate the concepts covered in class.</p>
+  <p>It is not intended to be used as a planning tool. Its models and figures are simplified for teaching, and its results should not be relied on for system planning, forecasting, investment, operational or regulatory decisions.</p>
+  <p>This tool does not represent the views of the New York State Public Service Commission.</p>
+  <p class="ce-ai">This tool was developed with help from Claude, an AI model made by Anthropic.</p>
+</footer>
+<dialog id="ce-disc" aria-labelledby="ce-disc-title">
+  <form method="dialog" class="ce-in">
+    <span class="ce-tag">Teaching tool</span>
+    <h2 id="ce-disc-title">For course use only, not a planning tool</h2>
+    <p>This tool is part of the teaching materials for Electrification and Decarbonization. It is meant to be used together with the lectures, readings and other course material, to help illustrate the concepts covered in class.</p>
+    <p>It is not intended to be used as a planning tool. Its models and figures are simplified for teaching, and its results should not be relied on for system planning, forecasting, investment, operational or regulatory decisions.</p>
+    <p>This tool does not represent the views of the New York State Public Service Commission.</p>
+    <p class="ce-ai">This tool was developed with help from Claude, an AI model made by Anthropic.</p>
+    <div class="ce-act"><button value="ok" autofocus>I understand</button></div>
+  </form>
+</dialog>
+<script>
+(() => {
+  const d = document.getElementById('ce-disc');
+  if (!d || typeof d.showModal !== 'function') return;
+  const KEY = 'ce-disclaimer-seen:' + location.pathname;
+  const open = () => { if (!d.open) d.showModal(); };
+  d.addEventListener('close', () => { try { sessionStorage.setItem(KEY, '1'); } catch (e) {} });
+  let seen = false;
+  try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+  if (!seen) open();
+})();
+</script>
+
 </body></html>
