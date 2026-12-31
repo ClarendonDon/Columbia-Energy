@@ -1,0 +1,384 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Generator Capacity Model</title>
+<meta name="claude:search" content="An interactive teaching tool for shaping one power plant's output across a year. Students set a fixed 500 MW plant's output level, daily run hours, months available, maintenance, forced outages and an energy cap, then see an hour-by-day heat map, a sorted output duration curve and the resulting capacity factor. Curves can be pinned and compared. Also called the Generator Capacity Model; resembles a grid simulator or capacity factor explorer.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#F2F4F7,#0E131A);--surface:light-dark(#FFFFFF,#161D27);--sunk:light-dark(#E8ECF1,#1D2632);
+  --fg:light-dark(#121821,#E5EAF1);--muted:light-dark(#566273,#9BA7B7);--line:light-dark(#D5DBE3,#2A3542);
+  --accent:light-dark(#1D5BC4,#6FA3FF);--ok:light-dark(#1C7F47,#52C886);--bad:light-dark(#BC2F25,#FF7466);
+  --g:light-dark(#1D5BC4,#5A93E8);
+  --p1:light-dark(#C8382E,#E5675C);--p2:light-dark(#1E8A4C,#3DB06E);--p3:light-dark(#7A4AB0,#A887DA);--p4:light-dark(#C9861A,#E0A645);
+  --display:'Space Grotesk','Segoe UI',system-ui,sans-serif;--body:Inter,system-ui,-apple-system,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);overflow-x:clip;margin:0;
+  padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--display);margin:0}
+h1{font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1.05;letter-spacing:-.01em}
+h2{font-size:18px;font-weight:600}
+.lede{margin:6px 0 0;color:var(--muted);max-width:76ch;font-size:16px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 13px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 0;display:flex;flex-direction:column;gap:12px}
+legend{font:600 12px var(--body);color:var(--muted);padding:0 6px 0 0;text-transform:none}
+.f{display:flex;flex-direction:column;gap:4px}
+.fh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:500}
+.fh output{font:700 14px var(--mono);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.months label{display:flex;align-items:center;justify-content:center;gap:0;border:1px solid var(--line);border-radius:6px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer;user-select:none}
+.months input{position:absolute;opacity:0;pointer-events:none}
+.months label:has(input:checked){background:var(--accent);color:#fff;border-color:var(--accent)}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;min-height:32px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.top{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}}
+.dial{margin:0;background:var(--sunk);border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.dial .online{font-weight:600;font-size:14px}
+.dial figcaption{font:700 18px var(--display)}
+.dial svg{width:100%;max-width:240px;height:auto;display:block}
+.dial svg .cf{font:700 64px var(--display)}
+.dial svg .tk{font:500 18px var(--mono);fill:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.stat{background:var(--sunk);border-radius:10px;padding:10px 12px}
+.stat span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.stat b{display:block;font:700 clamp(15px,1.5vw,20px) var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat.big b{font-size:clamp(24px,2.4vw,30px);color:var(--g)}
+.target{font-size:13px;font-weight:600;margin-top:2px}
+.target.hit{color:var(--ok)}.target.miss{color:var(--muted)}
+.chartbox{background:var(--sunk);border-radius:10px;overflow:hidden}
+#ldc{display:block;width:100%;height:380px}
+#heat{display:block;width:100%;height:220px}
+svg text{font-family:var(--body);fill:var(--muted);font-size:12px}
+svg .num{font-family:var(--mono)}
+.sub{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pins{display:flex;flex-wrap:wrap;gap:6px}
+.pin{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:600;min-height:34px}
+.pin i{width:18px;border-top:3px solid;display:inline-block}
+.pin button{min-height:24px;padding:0 6px;border:0;background:none;color:var(--muted);font-size:16px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.ramp{width:90px;height:10px;border-radius:3px;background:linear-gradient(90deg,var(--sunk),var(--g))}
+.split[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Shape a generator’s year, see its duration curve</h1>
+    <p class="lede">Choose how one power plant runs across the 8,760 hours of a year. The heat map shows every hour in calendar order; the duration curve sorts those same hours from highest to lowest output. Capacity factor is the area under the curve divided by the 500 MW nameplate box.</p>
+  </header>
+
+  <div class="grid">
+    <aside class="panel" aria-label="Generator controls">
+      <div class="f">
+        <h2>Presets</h2>
+        <div class="presets" id="presets"></div>
+      </div>
+
+      <fieldset>
+        <legend>Plant</legend>
+        <div class="fh"><span>Nameplate capacity</span><output>500 MW</output></div>
+      </fieldset>
+
+      <fieldset>
+        <legend id="b1L">Operating schedule</legend>
+        <div class="f"><div class="fh"><label for="out1">Output while running</label><output id="out1O"></output></div><input type="range" id="out1" min="5" max="100" step="0.1"></div>
+        <div class="f"><div class="fh"><label for="hr1">Hours running per day</label><output id="hr1O"></output></div><input type="range" id="hr1" min="0" max="24" step="0.1"></div>
+        <label class="chk"><input type="checkbox" id="wk1"> Weekdays only</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Alternative Summer Operation</legend>
+        <label class="chk"><input type="checkbox" id="two"> Run a different schedule in summer</label>
+        <div class="split" id="split" hidden>
+          <div class="f"><div class="fh"><label for="sw">Summer schedule starts</label><output id="swO"></output></div><input type="range" id="sw" min="1" max="365" step="1"></div>
+          <div class="f"><div class="fh"><label for="sw2">Summer schedule ends</label><output id="sw2O"></output></div><input type="range" id="sw2" min="1" max="365" step="1"></div>
+          <div class="f"><div class="fh"><label for="out2">Output while running</label><output id="out2O"></output></div><input type="range" id="out2" min="5" max="100" step="0.1"></div>
+          <div class="f"><div class="fh"><label for="hr2">Hours running per day</label><output id="hr2O"></output></div><input type="range" id="hr2" min="0" max="24" step="0.1"></div>
+          <label class="chk"><input type="checkbox" id="wk2"> Weekdays only</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Availability</legend>
+        <div class="f"><span class="fh">Months available to run</span><div class="months" id="months"></div></div>
+        <div class="f"><div class="fh"><label for="mw">Planned maintenance</label><output id="mwO"></output></div><input type="range" id="mw" min="0" max="12" step="1"></div>
+        <div class="f"><div class="fh"><label for="ms">Maintenance starts</label><output id="msO"></output></div><input type="range" id="ms" min="1" max="52" step="1"></div>
+        <div class="f"><div class="fh"><label for="fo">Forced outage rate</label><output id="foO"></output></div><input type="range" id="fo" min="0" max="30" step="0.5"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Target</legend>
+        <div class="f"><div class="fh"><label for="tg">Target capacity factor</label><output id="tgO"></output></div><input type="range" id="tg" min="1" max="100" step="0.1"></div>
+        <label class="chk"><input type="checkbox" id="cap"> Shut down for the year once the target is reached</label>
+      </fieldset>
+    </aside>
+
+    <main class="panel" aria-label="Results">
+      <div class="top">
+      <figure class="dial">
+        <figcaption>500MW Peak</figcaption>
+        <svg id="dial" viewBox="0 0 520 520" role="img" aria-label="Capacity factor dial"></svg>
+        <div class="online" id="sO"></div>
+        <div class="target" id="sT"></div>
+        <p class="hint">The ring fills clockwise from the top to show the share of the year’s 8,760 hours the plant was online.</p>
+      </figure>
+      <div class="stats">
+        <div class="stat"><span>Energy for the year</span><b id="sE"></b></div>
+        <div class="stat"><span>Hours online</span><b id="sH"></b></div>
+        <div class="stat"><span>Starts</span><b id="sS"></b></div>
+        <div class="stat"><span>Highest output</span><b id="sP"></b></div>
+      </div>
+      </div>
+
+      <div class="sub"><h2>Output duration curve</h2>
+        <div class="pins" id="pins"><button id="pinBtn" type="button">Pin this curve</button></div></div>
+      <div class="chartbox"><svg id="ldc" role="img" aria-label="Output duration curve"></svg></div>
+      <p class="hint">Every hour of the year, sorted from the highest output to the lowest. The dashed line is the average output, which equals capacity factor × nameplate. Pin up to four curves to compare patterns that reach the same capacity factor.</p>
+
+      <div class="sub"><h2>The same hours in calendar order</h2>
+        <div class="legend"><span><span class="ramp"></span>Off → nameplate</span></div></div>
+      <div class="chartbox"><canvas id="heat" role="img" aria-label="Heat map of output by day and hour"></canvas></div>
+      <p class="hint">Each column is one day from January 1 to December 31; each row is one hour, midnight at the top.</p>
+    </main>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MDAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+const DAYMONTH=[];MDAYS.forEach((n,m)=>{for(let i=0;i<n;i++)DAYMONTH.push(m)});
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const dayLabel=d=>{let m=DAYMONTH[d-1],dd=d;for(let i=0;i<m;i++)dd-=MDAYS[i];return MON[m]+' '+dd};
+const hh=h=>String(h).padStart(2,'0')+':00';
+
+const BASE={np:500,msl:0,out1:100,st1:0,hr1:24,wk1:false,two:false,sw:152,sw2:273,out2:50,st2:7,hr2:8.4,wk2:false,months:Array(12).fill(true),mw:0,ms:14,fo:0,tg:58.7,cap:false};
+const PRESETS=[
+ {n:'Baseload at 50% max output',d:{out1:50,tg:50}},
+ {n:'Daily cycling',d:{st1:7,hr1:14.1}},
+ {n:'Summer peaker',d:{st1:14,hr1:6,wk1:true,months:[0,0,0,0,0,1,1,1,1,0,0,0].map(Boolean),tg:10}},
+ {n:'Nuclear-style',d:{mw:4,ms:14,fo:2,tg:90}},
+];
+let S=structuredClone(BASE);Object.assign(S,PRESETS[0].d);let active=0;
+const pinColors=['--p1','--p2','--p3','--p4'];let pins=[];
+
+// months
+$('months').innerHTML=MON.map((m,i)=>`<label><input type="checkbox" id="m${i}">${m}</label>`).join('');
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-i="${i}">${p.n}</button>`).join('');
+
+const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+function simulate(){
+  const N=8760,out=new Float64Array(N),np=S.np,minF=S.msl/100;
+  // forced outage chain: mean repair 48 h
+  const fo=S.fo/100,mu=1/48,lam=fo>0?fo*mu/(1-fo):0,r=rng(7);let broken=false;
+  const mwStart=(S.ms-1)*7*24,mwEnd=mwStart+S.mw*7*24;
+  const target=S.tg/100*np*N;let cum=0,capped=false;
+  for(let d=0;d<365;d++){
+    const a=Math.min(S.sw,S.sw2),z=Math.max(S.sw,S.sw2),second=S.two&&d+1>=a&&d+1<=z;
+    const o=(second?S.out2:S.out1)/100,st=second?S.st2:S.st1,hrs=second?S.hr2:S.hr1,wk=second?S.wk2:S.wk1;
+    const dow=(d+3)%7; // Jan 1 2025 is a Wednesday (0=Sun)
+    const dayOK=S.months[DAYMONTH[d]]&&!(wk&&(dow===0||dow===6));
+    const level=Math.max(o,minF)*np;
+    for(let h=0;h<24;h++){
+      const i=d*24+h;
+      if(broken){if(r()<mu)broken=false}else if(lam&&r()<lam)broken=true;
+      if(capped||!dayOK||broken||(i>=mwStart&&i<mwEnd))continue;
+      const k=(h-st+24)%24;const frac=Math.max(0,Math.min(1,hrs-k));
+      if(frac<=0)continue;
+      let e=level*frac;
+      if(S.cap&&cum+e>=target){e=target-cum;capped=true}
+      out[i]=e;cum+=e;
+    }
+  }
+  let E=0,on=0,starts=0,peak=0,prev=false;
+  for(let i=0;i<N;i++){const v=out[i];E+=v;const u=v>0;if(u){on++;if(!prev)starts++}prev=u;if(v>peak)peak=v}
+  return {out,E,on,starts,peak,cf:E/(np*N)};
+}
+
+function sorted(out){return Float64Array.from(out).sort().reverse()}
+
+let R,SORT;
+function sync(){
+  for(const k of ['out1','hr1','sw','sw2','out2','hr2','mw','ms','fo','tg'])$(k).value=S[k];
+  for(const k of ['wk1','two','wk2','cap'])$(k).checked=S[k];
+  S.months.forEach((v,i)=>$('m'+i).checked=v);
+  document.querySelectorAll('#presets button').forEach((b,i)=>b.classList.toggle('on',i===active));
+  run();
+}
+function labels(){
+  const ol=v=>fmt(v,1)+'% · '+fmt(S.np*v/100,1)+' MW';
+  $('out1O').textContent=ol(S.out1);$('out2O').textContent=ol(S.out2);
+  $('hr1O').textContent=fmt(S.hr1,1)+' h';$('hr2O').textContent=fmt(S.hr2,1)+' h';
+  $('swO').textContent=dayLabel(S.sw);$('sw2O').textContent=dayLabel(S.sw2);
+  $('mwO').textContent=S.mw?S.mw+(S.mw>1?' weeks':' week'):'None';
+  $('msO').textContent='Week '+S.ms+' · '+dayLabel(Math.min(365,(S.ms-1)*7+1));
+  $('foO').textContent=fmt(S.fo,1)+'%';
+  $('tgO').textContent=fmt(S.tg,1)+'%';
+  $('split').hidden=!S.two;$('b1L').textContent=S.two?'Operating schedule, rest of the year':'Operating schedule';
+}
+function run(){
+  labels();R=simulate();SORT=sorted(R.out);
+  $('sE').textContent=fmt(R.E)+' MWh';
+  $('sH').textContent=fmt(R.on);
+  $('sS').textContent=fmt(R.starts);
+  $('sP').textContent=fmt(R.peak,1)+' MW';
+  $('sO').textContent='Online '+fmt(R.on/8760*100,1)+'% of the year';
+  drawDial();
+  const diff=R.cf*100-S.tg,t=$('sT');
+  if(Math.abs(diff)<0.05){t.textContent='On target ('+fmt(S.tg,1)+'%)';t.className='target hit'}
+  else{t.textContent=(diff>0?'+':'−')+fmt(Math.abs(diff),1)+' pts vs. '+fmt(S.tg,1)+'% target';t.className='target miss'}
+  drawLDC();drawHeat();
+}
+
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function drawLDC(){
+  const svg=$('ldc'),W=svg.clientWidth||800,H=svg.clientHeight||380;
+  const L=58,Rm=16,T=24,B=44,pw=W-L-Rm,ph=H-T-B;
+  const ymax=Math.max(S.np,...pins.map(p=>p.np))*1.1;
+  const x=i=>L+i/8760*pw,y=v=>T+ph-v/ymax*ph;
+  const step=Math.max(1,Math.round(8760/pw/1.5));
+  const path=a=>{let d=`M${x(0)},${y(a[0])}`;for(let i=step;i<8760;i+=step)d+=`L${x(i).toFixed(1)},${y(a[i]).toFixed(1)}`;return d+`L${x(8760)},${y(a[8759])}`};
+  let g='';
+  const yt=niceTicks(ymax);
+  yt.forEach(v=>{g+=`<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text class="num" x="${L-8}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`});
+  [0,2000,4000,6000,8760].forEach(v=>{g+=`<text class="num" x="${x(v)}" y="${H-B+18}" text-anchor="${v===0?'start':v===8760?'end':'middle'}">${fmt(v)}</text>`});
+  g+=`<text x="${L}" y="${T-8}">MW</text><text x="${L+pw/2}" y="${H-8}" text-anchor="middle">Hours of the year, sorted from highest to lowest output</text>`;
+  // nameplate box
+  g+=`<rect x="${L}" y="${y(S.np)}" width="${pw}" height="${ph-(y(S.np)-T)}" fill="none" stroke="var(--fg)" stroke-opacity=".35" stroke-dasharray="6 5"/>`;
+  g+=`<text x="${W-Rm-6}" y="${y(S.np)-6}" text-anchor="end">Nameplate ${fmt(S.np)} MW</text>`;
+  pins.forEach(p=>{g+=`<path d="${path(p.sort)}" fill="none" stroke="var(${p.c})" stroke-width="2.5" stroke-linejoin="round"/>`});
+  g+=`<path d="${path(SORT)}L${x(8760)},${y(0)}L${x(0)},${y(0)}Z" fill="var(--g)" fill-opacity=".22" stroke="none"/>`;
+  g+=`<path d="${path(SORT)}" fill="none" stroke="var(--g)" stroke-width="3" stroke-linejoin="round"/>`;
+  const avg=R.E/8760;
+  g+=`<line x1="${L}" x2="${W-Rm}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--g)" stroke-width="1.5" stroke-dasharray="3 4"/>`;
+  const ay=y(avg)-7<T+12?y(avg)+16:y(avg)-7;
+  g+=`<text x="${L+pw-6}" y="${ay}" text-anchor="end" style="fill:var(--fg);font-weight:600">Average ${fmt(avg,1)} MW = ${fmt(R.cf*100,1)}% capacity factor</text>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  svg.setAttribute('aria-label',`Output duration curve: highest output ${fmt(R.peak,1)} MW, ${fmt(R.on)} hours online, capacity factor ${fmt(R.cf*100,1)} percent`);
+}
+function drawDial(){
+  const f=R.on/8760,c=260,r=192,pt=a=>[(c+r*Math.sin(a)).toFixed(1),(c-r*Math.cos(a)).toFixed(1)];
+  let g=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="var(--g)"/></marker></defs>`;
+  g+=`<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--line)" stroke-width="14"/>`;
+  [['0%',0],['25%',.25],['50%',.5],['75%',.75]].forEach(([t,q])=>{const a=q*2*Math.PI,[x1,y1]=pt(a);const x=c+(r+38)*Math.sin(a),y=c-(r+38)*Math.cos(a)+6;
+    g+=`<line x1="${x1}" y1="${y1}" x2="${(c+(r+16)*Math.sin(a)).toFixed(1)}" y2="${(c-(r+16)*Math.cos(a)).toFixed(1)}" stroke="var(--muted)" stroke-width="1.5"/><text class="tk" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle">${t}</text>`});
+  if(f>0.002){
+    const end=Math.min(f,0.995)*2*Math.PI,[ex,ey]=pt(end);
+    const d=f>0.5?`M${c},${c-r} A${r},${r} 0 0 1 ${c},${c+r} A${r},${r} 0 0 1 ${ex},${ey}`:`M${c},${c-r} A${r},${r} 0 0 1 ${ex},${ey}`;
+    g+=`<path d="${d}" fill="none" stroke="var(--g)" stroke-width="14" marker-end="url(#ah)"/><circle cx="${c}" cy="${c-r}" r="9" fill="var(--g)"/>`;
+  }
+  g+=`<circle cx="${c}" cy="${c}" r="150" fill="var(--surface)" stroke="var(--g)" stroke-width="3"/>`;
+  g+=`<text class="cf" x="${c}" y="${c+22}" text-anchor="middle" style="fill:var(--g)">${fmt(R.cf*100,1)}%</text>`;
+  const svg=$('dial');svg.innerHTML=g;
+  svg.setAttribute('aria-label',`500 MW peak. Capacity factor ${fmt(R.cf*100,1)} percent; online ${fmt(f*100,1)} percent of the year`);
+}
+function niceTicks(max){const raw=max/5,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw);const a=[];for(let v=0;v<=max;v+=s)a.push(v);return a}
+
+function drawHeat(){
+  const c=$('heat'),dpr=window.devicePixelRatio||1,W=c.clientWidth||800,H=c.clientHeight||220;
+  c.width=W*dpr;c.height=H*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+  const L=46,T=8,B=26,Rm=8,pw=W-L-Rm,ph=H-T-B,cw=pw/365,ch=ph/24;
+  const probe=document.createElement('span');document.body.appendChild(probe);
+  const col=v=>{probe.style.color=v;return getComputedStyle(probe).color};
+  const base=col('var(--sunk)'),hot=col('var(--g)'),muted=col('var(--muted)');probe.remove();
+  const p=s=>s.match(/[\d.]+/g).slice(0,3).map(Number),b0=p(base),h0=p(hot);
+  g.fillStyle=base;g.fillRect(L,T,pw,ph);
+  for(let d=0;d<365;d++)for(let h=0;h<24;h++){const v=R.out[d*24+h];if(!v)continue;const f=Math.min(1,v/S.np);
+    g.fillStyle=`rgb(${b0.map((b,k)=>Math.round(b+(h0[k]-b)*(0.25+0.75*f))).join(',')})`;
+    g.fillRect(L+d*cw,T+h*ch,Math.ceil(cw)+0.5,Math.ceil(ch)+0.5)}
+  g.fillStyle=muted;g.font='12px '+css('--mono');g.textAlign='right';g.textBaseline='middle';
+  [0,6,12,18].forEach(h=>g.fillText(hh(h),L-6,T+h*ch+ch/2));
+  g.textAlign='center';g.textBaseline='top';g.font='600 12px '+css('--body');
+  let d0=0;MON.forEach((m,i)=>{g.fillText(m,L+(d0+MDAYS[i]/2)*cw,T+ph+7);d0+=MDAYS[i]});
+}
+
+// events
+document.addEventListener('input',e=>{
+  const t=e.target;if(!t.id)return;
+  if(t.id.match(/^m\d+$/)){S.months[+t.id.slice(1)]=t.checked}
+  else if(t.type==='checkbox'){S[t.id]=t.checked}
+  else if(t.type==='range'){S[t.id]=+t.value}
+  else return;
+  active=-1;document.querySelectorAll('#presets button').forEach(b=>b.classList.remove('on'));run();
+});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;active=+b.dataset.i;
+  S=structuredClone(BASE);Object.assign(S,structuredClone(PRESETS[active].d));if(PRESETS[active].d.months)S.months=[...PRESETS[active].d.months];sync()});
+function renderPins(){
+  $('pins').innerHTML=pins.map((p,i)=>`<span class="pin"><i style="border-color:var(${p.c})"></i>${p.name} · ${fmt(p.cf*100,1)}%<button type="button" data-x="${i}" aria-label="Remove ${p.name}">×</button></span>`).join('')+(pins.length<4?'<button id="pinBtn" type="button">Pin this curve</button>':'')+(pins.length?'<button id="clr" type="button">Clear pins</button>':'');
+}
+$('pins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='pinBtn'){const used=pins.map(p=>p.c);const c=pinColors.find(k=>!used.includes(k));
+    pins.push({c,sort:SORT,cf:R.cf,np:S.np,name:active>=0?PRESETS[active].n:'Custom '+(pins.length+1)})}
+  else if(b.id==='clr')pins=[];
+  else if(b.dataset.x)pins.splice(+b.dataset.x,1);
+  renderPins();drawLDC()});
+const ro=new ResizeObserver(()=>{if(R){drawLDC();drawHeat()}});ro.observe($('ldc'));ro.observe($('heat'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{drawLDC();drawHeat()});
+new MutationObserver(()=>{if(R)drawHeat()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+sync();
+}
+</script>
+
+<!-- Course disclaimer: pop-up shown once per browser session, and repeated in full at the bottom of the page -->
+<style>
+#ce-disc{max-width:min(520px,calc(100vw - 32px));width:100%;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);font-family:var(--body);box-shadow:0 18px 48px rgba(0,0,0,.28)}
+#ce-disc::backdrop{background:rgba(8,12,18,.55)}
+#ce-disc .ce-in{padding:24px 24px 20px}
+#ce-disc .ce-tag{display:inline-block;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+#ce-disc h2{font-family:var(--display);font-size:21px;line-height:1.25;margin:0 0 12px}
+#ce-disc p{margin:0 0 12px;font-size:15px;line-height:1.55}
+#ce-disc .ce-ai{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+#ce-disc .ce-act{display:flex;justify-content:flex-end;margin-top:16px}
+#ce-disc button{font:600 15px var(--body);padding:10px 20px;min-height:44px;border:0;border-radius:8px;background:var(--fg);color:var(--bg);cursor:pointer}
+#ce-disc button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ce-foot{max-width:760px;margin:48px 0 0;padding:20px 0 0;border-top:1px solid var(--line);font-family:var(--body);font-size:13.5px;line-height:1.55;color:var(--muted)}
+.ce-foot h2{font-family:var(--display);font-size:15px;color:var(--fg);margin:0 0 8px}
+.ce-foot p{margin:0 0 8px}
+</style>
+<footer class="ce-foot" aria-label="Disclaimer">
+  <h2>For course use only, not a planning tool</h2>
+  <p>This tool is part of the teaching materials for Electrification and Decarbonization. It is meant to be used together with the lectures, readings and other course material, to help illustrate the concepts covered in class.</p>
+  <p>It is not intended to be used as a planning tool. Its models and figures are simplified for teaching, and its results should not be relied on for system planning, forecasting, investment, operational or regulatory decisions.</p>
+  <p>This tool does not represent the views of the New York State Public Service Commission.</p>
+  <p class="ce-ai">This tool was developed with help from Claude, an AI model made by Anthropic.</p>
+</footer>
+<dialog id="ce-disc" aria-labelledby="ce-disc-title">
+  <form method="dialog" class="ce-in">
+    <span class="ce-tag">Teaching tool</span>
+    <h2 id="ce-disc-title">For course use only, not a planning tool</h2>
+    <p>This tool is part of the teaching materials for Electrification and Decarbonization. It is meant to be used together with the lectures, readings and other course material, to help illustrate the concepts covered in class.</p>
+    <p>It is not intended to be used as a planning tool. Its models and figures are simplified for teaching, and its results should not be relied on for system planning, forecasting, investment, operational or regulatory decisions.</p>
+    <p>This tool does not represent the views of the New York State Public Service Commission.</p>
+    <p class="ce-ai">This tool was developed with help from Claude, an AI model made by Anthropic.</p>
+    <div class="ce-act"><button value="ok" autofocus>I understand</button></div>
+  </form>
+</dialog>
+<script>
+(() => {
+  const d = document.getElementById('ce-disc');
+  if (!d || typeof d.showModal !== 'function') return;
+  const KEY = 'ce-disclaimer-seen:' + location.pathname;
+  const open = () => { if (!d.open) d.showModal(); };
+  d.addEventListener('close', () => { try { sessionStorage.setItem(KEY, '1'); } catch (e) {} });
+  let seen = false;
+  try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+  if (!seen) open();
+})();
+</script>
+
+</body></html>
