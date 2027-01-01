@@ -250,7 +250,7 @@ $('legend').innerHTML=END.map(e=>`<span><span class="sw" style="background:var($
 
 function isOpen(d,h){
   if(S.brk&&d>=172&&d<=243)return false;
-  const w=(d+2)%7; if(w===6&&!S.sat)return false; if(w===0&&!S.sun)return false;
+  const w=(d+3)%7; if(w===6&&!S.sat)return false; if(w===0&&!S.sun)return false;
   if(S.h24)return true;
   return S.close>S.open?(h>=S.open&&h<S.close):(h>=S.open||h<S.close);
 }
@@ -379,7 +379,7 @@ function drawHeat(){
 function pickDays(){
   let hot=0,cold=0,hv=-1e9,cv=1e9;for(let d=0;d<365;d++){let m=0;for(let h=0;h<24;h++)m+=TEMP[d*24+h];if(m>hv){hv=m;hot=d}if(m<cv){cv=m;cold=d}}
   const pk=Math.floor(R.pkI/24);
-  return[['Peak day',pk+1],['Hottest day',hot+1],['Coldest day',cold+1],['Spring weekday',105],['Summer Sunday',200]];
+  return[['Peak day',pk+1],['Hottest day',hot+1],['Coldest day',cold+1],['Spring weekday',105],['Summer Sunday',201]];
 }
 function renderDayBtns(){$('dayBtns').innerHTML=pickDays().map(([n,d])=>`<button type="button" data-d="${d}">${n}</button>`).join('')}
 $('dayBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;$('dsel').value=day;drawDay();drawHeat()});
