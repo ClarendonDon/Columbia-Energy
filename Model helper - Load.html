@@ -1,0 +1,611 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Model helper - Load</title>
+<meta name="claude:search" content="Model helper - Load: builds a portfolio of commercial buildings (office, retail, grocery, restaurant, school, hospital) from the commercial load profile model and creates a CSV file of hourly load for the whole year. Each building type has its own schedule, equipment, weather, LED, setback and battery settings. Users enter either the number of buildings of each type or each type's percent of total annual load. Includes daily curve, load duration curve, heat map and a notes section of assumptions and sources.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#F2F4F7,#0E131A);--surface:light-dark(#FFFFFF,#161D27);--sunk:light-dark(#E8ECF1,#1D2632);
+  --fg:light-dark(#121821,#E5EAF1);--muted:light-dark(#566273,#9BA7B7);--line:light-dark(#D5DBE3,#2A3542);
+  --accent:light-dark(#1D5BC4,#6FA3FF);--ok:light-dark(#1C7F47,#52C886);--g:light-dark(#0B2265,#8FB4FF);
+  --lit:light-dark(#C9861A,#E0A645);--plug:light-dark(#7A4AB0,#A887DA);--ref:light-dark(#13858A,#3FC1C6);
+  --fan:light-dark(#8A96A8,#6B7789);--cool:light-dark(#1D5BC4,#5A93E8);--heat:light-dark(#C8382E,#E5675C);
+  --p1:light-dark(#C8382E,#E5675C);--p2:light-dark(#1E8A4C,#3DB06E);--p3:light-dark(#7A4AB0,#A887DA);--p4:light-dark(#C9861A,#E0A645);
+  --display:'Space Grotesk','Segoe UI',system-ui,sans-serif;--body:Inter,system-ui,-apple-system,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);overflow-x:clip;margin:0;
+  padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--display);margin:0}
+h1{font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1.05;letter-spacing:-.01em}
+h2{font-size:18px;font-weight:600}
+.lede{margin:6px 0 0;color:var(--muted);max-width:78ch;font-size:16px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 13px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 0;display:flex;flex-direction:column;gap:10px}
+legend{font:600 12px var(--body);color:var(--muted);padding:0 6px 0 0}
+.f{display:flex;flex-direction:column;gap:2px}
+.fh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:500}
+.fh output{font:700 14px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fh label{display:flex;align-items:center;gap:8px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;min-height:32px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--sunk);border-radius:10px;padding:10px 12px}
+.stat span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.stat b{display:block;font:700 clamp(16px,1.6vw,22px) var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat small{display:block;font-size:12px;color:var(--muted)}
+.stat.big b{color:var(--g)}
+.sub{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chartbox{background:var(--sunk);border-radius:10px;overflow:hidden}
+#day{display:block;width:100%;height:340px}
+#ldc{display:block;width:100%;height:320px}
+#heat{display:block;width:100%;height:200px}
+svg text{font-family:var(--body);fill:var(--muted);font-size:12px}
+svg .num{font-family:var(--mono)}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.daybar{display:flex;flex-direction:column;gap:6px}
+.pins{display:flex;flex-wrap:wrap;gap:6px}
+.pin{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:600;min-height:34px}
+.pin i{width:18px;border-top:3px solid;display:inline-block}
+.pin button{min-height:24px;padding:0 6px;border:0;background:none;color:var(--muted);font-size:16px}
+.ramp{width:90px;height:10px;border-radius:3px;background:linear-gradient(90deg,var(--sunk),var(--g));display:inline-block}
+.split[hidden]{display:none!important}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;min-height:36px}
+.ptab td{vertical-align:middle}
+.ptab input[type=number]{width:7.5em;font:600 14px var(--mono);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 8px;min-height:38px}
+.ptab input[type=number]:disabled{opacity:.45}
+.ptab tr.cur{background:var(--sunk)}
+.ptab tfoot td{font-weight:700;border-bottom:0}
+.tag{font:600 11px var(--body);color:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+.warn{color:var(--p1);font-weight:600}
+.tot[hidden]{display:none!important}
+.tot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:500}
+.tot input{width:9em;font:600 14px var(--mono);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 8px;min-height:38px}
+.csvrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}
+.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-size:14px;padding:10px 18px}
+#csvMsg{font-size:14px;margin:0}
+.edithead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.notes h3{font:600 16px var(--display);margin:8px 0 0}
+.notes p,.notes li{max-width:86ch;font-size:15px}
+.notes p{margin:0}.notes ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.notes a{color:var(--accent)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:10em}.stack td::before{content:attr(data-l);float:inline-start;width:9.5em;margin-inline-start:-10em;color:var(--muted);font-size:12px}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Model helper - Load</h1>
+    <p class="lede">Build a portfolio of commercial buildings and create a CSV file of its hourly load for a full year. Each building type keeps its own settings. Enter how many buildings of each type there are, or what percent of the total load each type makes up. Weather is a typical New York City year.</p>
+    <button type="button" id="howBtn" class="howbtn">How it works</button>
+  </header>
+
+  <section class="panel" id="port" aria-labelledby="portH">
+    <div class="sub"><h2 id="portH">Portfolio</h2>
+      <div class="seg" role="group" aria-label="How to size the portfolio"><button type="button" data-m="num" class="on">Number of buildings</button><button type="button" data-m="pct">Percent of total load</button></div></div>
+    <div class="tot" id="totRow" hidden><label for="tot">Total portfolio energy</label><input type="number" id="tot" min="1" step="100"> MWh per year</div>
+    <div class="scroll"><table class="stack ptab"><thead><tr><th>Building type</th><th id="inH">Number of buildings</th><th>Buildings</th><th>Share of yearly energy</th><th>Yearly energy, MWh</th><th>Peak, one building</th><th>Settings</th></tr></thead><tbody id="pbody"></tbody>
+      <tfoot><tr><td data-l="">Portfolio</td><td id="fIn" data-l="Entered"></td><td class="n" id="fN" data-l="Buildings"></td><td class="n" id="fS" data-l="Share"></td><td class="n" id="fE" data-l="Yearly energy, MWh"></td><td class="n" id="fP" data-l="Portfolio peak"></td><td></td></tr></tfoot></table></div>
+    <p class="hint" id="pHint">“Percent of total load” means each type’s share of the portfolio’s yearly electricity use. The tool works out how many buildings that takes, which can be a fraction.</p>
+    <div class="csvrow">
+      <button type="button" class="primary" id="csvBtn">Create CSV file</button>
+      <label class="chk"><input type="checkbox" id="oOne"> Add one-building columns</label>
+      <label class="chk"><input type="checkbox" id="oEnd"> Add end-use columns</label>
+      <p id="csvMsg" class="hint" role="status"></p>
+    </div>
+    <p class="hint">The file has one row for each of the 8,760 hours of the year: date and hour, outdoor temperature, total kW for each building type and for the whole portfolio. Options add the load of one building of each type and the split by end use.</p>
+  </section>
+
+  <div class="grid">
+    <aside class="panel" aria-label="Building controls">
+      <div class="f"><div class="edithead"><h2>Settings for</h2><button type="button" id="reset">Reset to preset</button></div><div class="btns" id="presets"></div><p class="hint">Each building type keeps its own settings. Pick a type to change it.</p></div>
+
+      <fieldset><legend>Building</legend>
+        <div class="f"><div class="fh"><label for="area">Floor area</label><output id="areaO"></output></div><input type="range" id="area" min="2000" max="300000" step="1000"></div>
+      </fieldset>
+
+      <fieldset><legend>Schedule</legend>
+        <label class="chk"><input type="checkbox" id="h24"> Open 24 hours</label>
+        <div class="split" id="hrs">
+          <div class="f"><div class="fh"><label for="open">Opens</label><output id="openO"></output></div><input type="range" id="open" min="0" max="23" step="1"></div>
+          <div class="f"><div class="fh"><label for="close">Closes</label><output id="closeO"></output></div><input type="range" id="close" min="1" max="24" step="1"></div>
+        </div>
+        <div class="row2">
+          <label class="chk"><input type="checkbox" id="sat"> Open Saturday</label>
+          <label class="chk"><input type="checkbox" id="sun"> Open Sunday</label>
+        </div>
+        <label class="chk"><input type="checkbox" id="brk"> Closed for summer break (Jun 21 – Aug 31)</label>
+      </fieldset>
+
+      <fieldset><legend>Equipment while open (watts per square foot)</legend>
+        <div class="f"><div class="fh"><label for="lit"><span class="sw" style="background:var(--lit)"></span>Lighting</label><output id="litO"></output></div><input type="range" id="lit" min="0" max="2.5" step="0.05"></div>
+        <div class="f"><div class="fh"><label for="plug"><span class="sw" style="background:var(--plug)"></span>Plug loads and equipment</label><output id="plugO"></output></div><input type="range" id="plug" min="0" max="8" step="0.05"></div>
+        <div class="f"><div class="fh"><label for="ref"><span class="sw" style="background:var(--ref)"></span>Refrigeration (runs 24/7)</label><output id="refO"></output></div><input type="range" id="ref" min="0" max="3" step="0.05"></div>
+        <div class="f"><div class="fh"><label for="fan"><span class="sw" style="background:var(--fan)"></span>Ventilation fans</label><output id="fanO"></output></div><input type="range" id="fan" min="0" max="2" step="0.05"></div>
+      </fieldset>
+
+      <fieldset><legend>Weather response</legend>
+        <div class="f"><div class="fh"><label for="cool"><span class="sw" style="background:var(--cool)"></span>Cooling load</label><output id="coolO"></output></div><input type="range" id="cool" min="0" max="0.2" step="0.005"></div>
+        <div class="f"><div class="fh"><label for="elec"><span class="sw" style="background:var(--heat)"></span>Heating that is electric</label><output id="elecO"></output></div><input type="range" id="elec" min="0" max="100" step="5"></div>
+        <p class="hint">Cooling is in watts per square foot for every °F above 65°F. Electric heating uses heat pumps and rises as it gets colder than 55°F.</p>
+      </fieldset>
+
+      <fieldset><legend>Efficiency and peak management</legend>
+        <label class="chk"><input type="checkbox" id="led"> LED lighting upgrade (cuts lighting 45%)</label>
+        <label class="chk"><input type="checkbox" id="setb"> Thermostat and lighting setback when closed</label>
+        <div class="f"><div class="fh"><label for="bat">Battery caps demand at</label><output id="batO"></output></div><input type="range" id="bat" min="50" max="100" step="1"></div>
+        <p class="hint">The battery trims every hour above the cap and recharges overnight, with 10% losses.</p>
+      </fieldset>
+    </aside>
+
+    <main class="panel" aria-label="Results">
+      <div class="sub"><h2 id="viewH">Results</h2><div class="seg" role="group" aria-label="What the charts show"><button type="button" data-v="bldg" class="on" id="vB">One building</button><button type="button" data-v="port" id="vP">Whole portfolio</button></div></div>
+      <div class="stats">
+        <div class="stat big"><span>Peak demand</span><b id="sPk"></b><small id="sPkW"></small></div>
+        <div class="stat"><span>Energy for the year</span><b id="sE"></b><small id="sEI"></small></div>
+        <div class="stat"><span>Load factor</span><b id="sLF"></b><small>average ÷ peak</small></div>
+        <div class="stat"><span>Lowest load</span><b id="sMin"></b><small>base load</small></div>
+        <div class="stat"><span>Peak ÷ base</span><b id="sRat"></b><small>how peaky</small></div>
+      </div>
+
+      <div class="sub"><h2 id="dayTitle">Daily load curve</h2>
+        <div class="legend" id="legend"></div></div>
+      <div class="daybar">
+        <div class="btns" id="dayBtns"></div>
+        <div class="f"><div class="fh"><label for="dsel">Day of the year</label><output id="dselO"></output></div><input type="range" id="dsel" min="1" max="365" step="1"></div>
+      </div>
+      <div class="chartbox"><svg id="day" role="img" aria-label="Daily load curve"></svg></div>
+
+      <div class="sub"><h2>Load duration curve</h2>
+        <div class="pins" id="pins"></div></div>
+      <div class="chartbox"><svg id="ldc" role="img" aria-label="Load duration curve"></svg></div>
+      <p class="hint">Every hour of the year sorted from highest to lowest load. A steep left end means a few peak hours set the size of the wires and the demand charge. Pin up to four curves to compare buildings or measures.</p>
+
+      <div class="sub"><h2>The same hours in calendar order</h2>
+        <span class="hint"><span class="ramp"></span> Low → peak</span></div>
+      <div class="chartbox"><canvas id="heat" role="img" aria-label="Heat map of load by day and hour"></canvas></div>
+      <p class="hint">Each column is one day from January 1 to December 31; each row is one hour, midnight at the top. Weather is a modeled typical year, not recorded data.</p>
+    </main>
+  </div>
+
+  <section class="panel notes" id="notes" aria-labelledby="notesH">
+    <h2 id="notesH">Notes: assumptions and sources</h2>
+    <p>This is a teaching model. It is built from a small number of stated assumptions so students can see how each one shapes the load. Where an assumption comes from a published source, the source is named; where it is a modeling choice made to keep the tool simple, it says so.</p>
+
+    <h3>Calibration check against national survey data</h3>
+    <p>Each preset was tuned so its yearly energy use per square foot lands near the U.S. average for that building type in the 2018 Commercial Buildings Energy Consumption Survey (CBECS). The model’s numbers below are calculated live from the presets.</p>
+    <div class="scroll"><table class="stack" id="calib"><thead><tr><th>Preset</th><th>Model, kWh per sq ft</th><th>CBECS 2018 mean</th><th>CBECS 2018 median</th><th>CBECS category</th></tr></thead><tbody></tbody></table></div>
+    <p class="hint">CBECS values are national, all climates and all building ages. New York buildings of a given type will differ.</p>
+
+    <h3>Weather</h3>
+    <ul>
+      <li><b>Seasonal temperature.</b> A smooth annual cycle with a mean of 55°F, coldest in mid-January (about 34°F daily average) and warmest in mid-July (about 76°F). Source: shaped to match Central Park monthly mean temperatures published by the National Weather Service, New York office (averaging that table’s yearly values for 1991–2020 gives about 33.6°F in January, 77.4°F in July and 55.6°F for the year).</li>
+      <li><b>Daily swing.</b> ±8°F around the daily average, warmest at 3 pm and coolest at 3 am. Modeling choice.</li>
+      <li><b>Day-to-day variation.</b> Random warm and cold spells generated from a fixed seed, so every student sees the same year. This is modeled weather, not a recorded year. Modeling choice.</li>
+    </ul>
+
+    <h3>Operating hours</h3>
+    <ul>
+      <li><b>Preset hours:</b> office 8 am–6 pm weekdays; retail 10 am–9 pm daily; grocery 7 am–10 pm daily; restaurant 11 am–11 pm daily; school 7 am–4 pm weekdays; hospital 24 hours. Modeling choice based on typical business hours; no single source.</li>
+      <li><b>School summer break</b> from June 21 to August 31. Modeling choice approximating a New York public school calendar.</li>
+      <li><b>Calendar.</b> A 365-day year with January 1 on a Wednesday, as in 2025. Holidays are not modeled.</li>
+      <li>The building switches fully between open and closed on the hour. Real buildings ramp up before opening and wind down after closing.</li>
+    </ul>
+
+    <h3>Equipment loads (share of load by end use)</h3>
+    <ul>
+      <li><b>Power densities.</b> Each end use is set in watts per square foot while the building is open. The preset values (for example, office lighting 0.9, plug loads 1.0, fans 0.4 W per sq ft) are modeling choices. They were adjusted together until each preset’s yearly total matched the CBECS intensity in the table above. The split among end uses is therefore illustrative, not measured.</li>
+      <li><b>Lighting.</b> Values represent existing buildings. New construction under current energy codes (ASHRAE Standard 90.1) generally allows less lighting power. Modeling choice.</li>
+      <li><b>After-hours loads.</b> When closed, lighting runs at 10% (50% without setback), plug loads at 35% and fans at 15% (60% without setback). These stand for security lighting, computers and equipment left on, and minimum ventilation. Modeling choice.</li>
+      <li><b>Refrigeration</b> runs 24 hours a day and rises 1% for each °F above 70°F, because compressors work harder in hot weather. Modeling choice.</li>
+      <li><b>Cooking, elevators, data closets and other loads</b> are all grouped under plug loads and equipment.</li>
+    </ul>
+
+    <h3>Weather response</h3>
+    <ul>
+      <li><b>Cooling</b> starts at 65°F and grows in a straight line with each degree above it. The 65°F threshold is the base temperature the U.S. Energy Information Administration uses for cooling degree days. The slider value, in watts per square foot per °F, is a modeling choice.</li>
+      <li><b>Cooling setback.</b> When closed with setback on, the thermostat allows the building to reach 78°F, and cooling runs at half strength. Modeling choice.</li>
+      <li><b>Electric heating</b> starts below 55°F, lower than the 65°F degree-day base, because lights, equipment and people heat a commercial building from inside. It adds 0.03 W per sq ft per °F below 55°F at 100% electric, representing heat pumps. Heating from gas or oil does not appear in the electric load. Both values are modeling choices.</li>
+    </ul>
+
+    <h3>Efficiency and peak management</h3>
+    <ul>
+      <li><b>LED lighting upgrade</b> cuts lighting power by 45%. Modeling choice within the range commonly reported for LED retrofits.</li>
+      <li><b>Battery peak cap.</b> The battery limits grid demand to the chosen share of the building’s unmanaged yearly peak. Each day, the energy trimmed from peak hours is put back overnight with 10% added for losses. Battery size and wear are not limited. Modeling choice.</li>
+    </ul>
+
+    <h3>Portfolio and CSV file</h3>
+    <ul>
+      <li><b>Portfolio load</b> is the hourly load of one building of each type multiplied by the number of buildings of that type, added together. Every building of a type has the same load shape, so the portfolio does not include the smoothing that comes from real buildings using power at slightly different times. Modeling choice.</li>
+      <li><b>Percent of total load</b> is each type’s share of the portfolio’s yearly electricity use (MWh), not its share of peak demand. The number of buildings is worked out from the total entered and can be a fraction.</li>
+      <li><b>Batteries</b> cap each building separately, so the portfolio peak with batteries is the sum of the capped buildings.</li>
+      <li><b>CSV file</b> times are the hour beginning, in local standard time with no daylight saving change, for a 2025 calendar. Loads are average kW for the hour, which equals kWh for that hour.</li>
+    </ul>
+
+    <h3>What the model leaves out</h3>
+    <p>Occupancy changes within the day, holidays, humidity and sun, on-site solar, demand response events, building age and envelope, and the time it takes a building to heat up or cool down. Results show general patterns, not a forecast for any real building.</p>
+
+    <h3>Sources</h3>
+    <ul class="src">
+      <li>U.S. Energy Information Administration, <a href="https://www.eia.gov/consumption/commercial/data/2018/ce/pdf/c22.pdf">2018 CBECS Table C22: Electricity consumption totals and intensities by building activity</a> (released December 2022).</li>
+      <li>National Weather Service, New York NY office, <a href="https://www.weather.gov/media/okx/Climate/CentralPark/monthlyannualtemp.pdf">Central Park monthly and annual mean temperatures</a>.</li>
+      <li>U.S. Energy Information Administration, <a href="https://www.eia.gov/energyexplained/units-and-calculators/degree-days.php">Degree days</a> (65°F base temperature).</li>
+      <li>ASHRAE, Standard 90.1, Energy Standard for Sites and Buildings Except Low-Rise Residential Buildings (lighting power allowances), referenced generally.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MD=[31,28,31,30,31,30,31,31,30,31,30,31];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const hh=h=>{h=((h%24)+24)%24;const ap=h<12?'am':'pm';const x=h%12||12;return x+' '+ap};
+const dateOf=d=>{let m=0,dd=d;while(dd>MD[m]){dd-=MD[m];m++}return{m,dd}};
+const dayLabel=d=>{const {m,dd}=dateOf(d);return DOW[(d+2)%7]+', '+MON[m]+' '+dd};
+
+const END=[{k:'lit',n:'Lighting',c:'--lit'},{k:'plug',n:'Plug loads',c:'--plug'},{k:'ref',n:'Refrigeration',c:'--ref'},{k:'fan',n:'Fans',c:'--fan'},{k:'cool',n:'Cooling',c:'--cool'},{k:'heat',n:'Electric heat',c:'--heat'}];
+
+// typical NYC-like weather: seasonal + daily swing + smoothed day-to-day noise (fixed seed)
+const TEMP=(()=>{let s=20261231;const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+  const off=[];let a=0;for(let d=0;d<365;d++){a=0.7*a+0.3*((r()+r()+r()-1.5)*14);off.push(a)}
+  const T=new Float32Array(8760);
+  for(let d=0;d<365;d++)for(let h=0;h<24;h++){const seas=55-21*Math.cos(2*Math.PI*(d-20)/365);const daily=8*Math.cos(2*Math.PI*(h-15)/24);T[d*24+h]=seas+daily+off[d]}
+  return T})();
+
+const BASE={area:100000,h24:false,open:8,close:18,sat:false,sun:false,brk:false,lit:0.9,plug:1.0,ref:0.05,fan:0.4,cool:0.06,elec:0,led:false,setb:true,bat:100};
+const PRESETS=[
+ {n:'Office',d:{}},
+ {n:'Retail store',d:{area:40000,open:10,close:21,sat:true,sun:true,lit:1.4,plug:0.6,ref:0.1,fan:0.5,cool:0.07}},
+ {n:'Grocery store',d:{area:45000,open:7,close:22,sat:true,sun:true,lit:1.3,plug:2.0,ref:3.0,fan:0.5,cool:0.06}},
+ {n:'Restaurant',d:{area:5000,open:11,close:23,sat:true,sun:true,lit:1.2,plug:3.8,ref:1.0,fan:1.0,cool:0.12}},
+ {n:'School',d:{area:80000,open:7,close:16,brk:true,lit:1.0,plug:0.6,ref:0.1,fan:0.5,cool:0.05,elec:60}},
+ {n:'Hospital',d:{area:200000,h24:true,sat:true,sun:true,lit:1.0,plug:1.0,ref:0.3,fan:1.0,cool:0.07,setb:false}},
+];
+const SET=PRESETS.map(p=>({...BASE,...p.d})),MOD=PRESETS.map(()=>false);
+let S=SET[0],active=0,day=200,pins=[],view='bldg',mode='num',RES=[];
+const CUR=()=>S;
+const PORT=PRESETS.map((p,i)=>({on:true,n:[10,20,5,30,4,1][i],pct:0}));
+let totMWh=0;
+const res=i=>RES[i]||(RES[i]=simulate(SET[i]));
+function counts(){return PORT.map((p,i)=>!p.on?0:mode==='num'?Math.max(0,p.n||0):Math.max(0,p.pct||0)/100*totMWh*1000/res(i).E)}
+function portfolio(){
+  const c=counts(),N=8760,parts=END.map(()=>new Float32Array(N)),tot=new Float32Array(N),net=new Float32Array(N);let area=0;
+  c.forEach((k,i)=>{if(!k)return;const r=res(i);area+=k*SET[i].area;
+    for(let j=0;j<N;j++){tot[j]+=k*r.tot[j];net[j]+=k*r.net[j]}
+    r.parts.forEach((a,e)=>{const P=parts[e];for(let j=0;j<N;j++)P[j]+=k*a[j]})});
+  let E=0,pk=0,pkI=0,mn=1e15,gross=0;for(let i=0;i<N;i++){const v=net[i];E+=v;if(v>pk){pk=v;pkI=i}if(v<mn)mn=v;if(tot[i]>gross)gross=tot[i]}
+  return{parts,tot,net,E,pk,pkI,mn:pk?mn:0,gross,lf:pk?E/(pk*N):0,area,bat:SET.some((x,i)=>c[i]&&x.bat<100)};
+}
+const pinColors=['--p1','--p2','--p3','--p4'];
+
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-i="${i}">${p.n}</button>`).join('');
+$('legend').innerHTML=END.map(e=>`<span><span class="sw" style="background:var(${e.c})"></span>${e.n}</span>`).join('');
+
+function isOpen(d,h,S=CUR()){
+  if(S.brk&&d>=172&&d<=243)return false;
+  const w=(d+3)%7; if(w===6&&!S.sat)return false; if(w===0&&!S.sun)return false;
+  if(S.h24)return true;
+  return S.close>S.open?(h>=S.open&&h<S.close):(h>=S.open||h<S.close);
+}
+function simulate(S){
+  const N=8760,A=S.area/1000; // W/sf × ksf = kW
+  const parts=END.map(()=>new Float32Array(N)),tot=new Float32Array(N);
+  const litK=S.led?0.55:1;
+  for(let d=0;d<365;d++)for(let h=0;h<24;h++){
+    const i=d*24+h,o=isOpen(d,h,S),T=TEMP[i];
+    const sb=S.setb&&!o; // setback
+    const lit=S.lit*litK*A*(o?1:(S.setb?0.1:0.5));
+    const plug=S.plug*A*(o?1:0.35);
+    const ref=S.ref*A*(1+Math.max(0,T-70)*0.01);
+    const fan=S.fan*A*(o?1:(S.setb?0.15:0.6));
+    const cdd=Math.max(0,T-(sb?78:65));
+    const cool=S.cool*A*cdd*(o?1:(S.setb?0.5:0.8));
+    const hdd=Math.max(0,(sb?50:55)-T);
+    const heat=(S.elec/100)*0.03*A*hdd*(o?1:0.6);
+    const v=[lit,plug,ref,fan,cool,heat];
+    let t=0;v.forEach((x,k)=>{parts[k][i]=x;t+=x});tot[i]=t;
+  }
+  let gross=0;for(const x of tot)if(x>gross)gross=x;
+  const net=Float32Array.from(tot);
+  if(S.bat<100){
+    const cap=gross*S.bat/100;
+    for(let d=0;d<365;d++){
+      let cut=0;for(let h=0;h<24;h++){const i=d*24+h;if(net[i]>cap){cut+=net[i]-cap;net[i]=cap}}
+      let need=cut*1.1;
+      for(const h of [0,1,2,3,4,5,23,22,6]){if(need<=0)break;const i=d*24+h;const room=Math.max(0,cap-net[i]);const add=Math.min(room,need/2+0.0001,need);net[i]+=add;need-=add}
+      for(let h=0;need>0.001&&h<24;h++){const i=d*24+h;const room=Math.max(0,cap-net[i]);const add=Math.min(room,need);net[i]+=add;need-=add}
+    }
+  }
+  let E=0,pk=0,pkI=0,mn=1e12;for(let i=0;i<N;i++){const v=net[i];E+=v;if(v>pk){pk=v;pkI=i}if(v<mn)mn=v}
+  return{parts,tot,net,E,pk,pkI,mn,gross,lf:E/(pk*N)};
+}
+
+let R,SORT;
+function sync(){
+  for(const k of ['area','open','close','lit','plug','ref','fan','cool','elec','bat'])$(k).value=S[k];
+  for(const k of ['h24','sat','sun','brk','led','setb'])$(k).checked=S[k];
+  $('dsel').value=day;
+  document.querySelectorAll('#presets button').forEach((b,i)=>{b.classList.toggle('on',i===active);b.innerHTML=PRESETS[i].n+(MOD[i]?' <span class="tag" style="color:inherit;border-color:currentColor">changed</span>':'')});
+  run();
+}
+function labels(){
+  $('areaO').textContent=fmt(S.area)+' sq ft';
+  $('openO').textContent=hh(S.open);$('closeO').textContent=S.close===24?'midnight':hh(S.close);
+  $('hrs').hidden=S.h24;
+  $('litO').textContent=fmt(S.lit,2)+(S.led?' → '+fmt(S.lit*0.55,2):'');
+  ['plug','ref','fan'].forEach(k=>$(k+'O').textContent=fmt(S[k],2));
+  $('coolO').textContent=fmt(S.cool,3)+' per °F';
+  $('elecO').textContent=S.elec+'%';
+  $('batO').textContent=S.bat>=100?'Off':S.bat+'% of peak';
+}
+function run(){
+  labels();RES[active]=null;
+  R=view==='bldg'?{...res(active),area:S.area,bat:S.bat<100}:portfolio();SORT=Float32Array.from(R.net).sort().reverse();
+  renderPort();
+  const pd=Math.floor(R.pkI/24)+1,ph=R.pkI%24;
+  $('sPk').textContent=fmt(R.pk)+' kW';$('sPkW').textContent=dayLabel(pd)+', '+hh(ph);
+  $('sE').textContent=fmt(R.E/1000)+' MWh';$('sEI').textContent=R.area?fmt(R.E/R.area,1)+' kWh per sq ft':'';
+  $('sLF').textContent=fmt(R.lf*100,1)+'%';
+  if(!R.pk){['sPk','sE','sLF','sMin','sRat'].forEach(k=>$(k).textContent='—');$('sPkW').textContent='No buildings in the portfolio'}
+  $('sMin').textContent=fmt(R.mn)+' kW';
+  $('sRat').textContent=R.mn>0?fmt(R.pk/R.mn,1)+'×':'—';
+  drawDay();drawLDC();drawHeat();
+}
+function niceTicks(max){const raw=max/5,p=10**Math.floor(Math.log10(raw||1)),s=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw);const a=[];for(let v=0;v<=max+1e-9;v+=s)a.push(v);return a}
+
+function drawDay(){
+  const svg=$('day'),W=svg.clientWidth||800,H=svg.clientHeight||340,L=60,Rm=16,T=20,B=40,pw=W-L-Rm,ph=H-T-B;
+  const o=(day-1)*24;
+  let ymax=Math.max(R.pk*1.08,1);for(let h=0;h<24;h++)ymax=Math.max(ymax,R.tot[o+h]*1.05);
+  const x=h=>L+h/24*pw,y=v=>T+ph-v/ymax*ph;
+  let g='';
+  niceTicks(ymax).forEach(v=>{g+=`<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text class="num" x="${L-8}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`});
+  // open hours shading
+  if(view==='bldg')for(let h=0;h<24;h++)if(isOpen(day-1,h))g+=`<rect x="${x(h)}" y="${T}" width="${pw/24+0.5}" height="${ph}" fill="var(--surface)" opacity=".55"/>`;
+  // stacked steps
+  const acc=new Float32Array(24);
+  END.forEach((e,k)=>{let top='',bot='';for(let h=0;h<24;h++){const a=acc[h],b=a+R.parts[k][o+h];top+=`${h?'L':'M'}${x(h)},${y(b)}L${x(h+1)},${y(b)}`;acc[h]=b}
+    let back='';for(let h=23;h>=0;h--){const a=acc[h]-R.parts[k][o+h];back+=`L${x(h+1)},${y(a)}L${x(h)},${y(a)}`}
+    g+=`<path d="${top}${back}Z" fill="var(${e.c})" opacity=".9"/>`});
+  if(R.bat){let d='';for(let h=0;h<24;h++){const v=R.net[o+h];d+=`${h?'L':'M'}${x(h)},${y(v)}L${x(h+1)},${y(v)}`}
+    g+=`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+    const cap=view==='bldg'?R.gross*S.bat/100:dayPeakNet(o);g+=`<text x="${W-Rm-6}" y="${Math.max(T+14,y(cap)-6)}" text-anchor="end" style="fill:var(--fg);font-weight:600">Dashed: grid demand with battery</text>`}
+  [0,3,6,9,12,15,18,21,24].forEach(h=>g+=`<text class="num" x="${x(h)}" y="${H-B+18}" text-anchor="${h===0?'start':h===24?'end':'middle'}">${h===24?'12 am':hh(h)}</text>`);
+  let hi=-99,lo=99;for(let h=0;h<24;h++){hi=Math.max(hi,TEMP[o+h]);lo=Math.min(lo,TEMP[o+h])}
+  g+=`<text x="${L}" y="${T-6}">kW</text><text x="${L+pw/2}" y="${H-6}" text-anchor="middle">Hour of day${view==='bldg'?' · lighter columns are open hours':''}</text>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  let dayPk=0;for(let h=0;h<24;h++)dayPk=Math.max(dayPk,R.net[o+h]);
+  $('dselO').textContent=dayLabel(day)+' · '+fmt(lo)+'–'+fmt(hi)+'°F';
+  $('dayTitle').textContent='Daily load curve · '+dayLabel(day)+' · peak '+fmt(dayPk)+' kW';
+  svg.setAttribute('aria-label',`Stacked daily load by end use for ${dayLabel(day)}, peak ${fmt(dayPk)} kilowatts`);
+}
+function dayPeakNet(o){let m=0;for(let h=0;h<24;h++)m=Math.max(m,R.net[o+h]);return m}
+function drawLDC(){
+  const svg=$('ldc'),W=svg.clientWidth||800,H=svg.clientHeight||320,L=60,Rm=16,T=20,B=44,pw=W-L-Rm,ph=H-T-B;
+  const ymax=Math.max(R.pk,...pins.map(p=>p.sort[0]),1)*1.1;
+  const x=i=>L+i/8760*pw,y=v=>T+ph-v/ymax*ph,step=Math.max(1,Math.round(8760/pw/1.5));
+  const path=a=>{let d=`M${x(0)},${y(a[0])}`;for(let i=step;i<8760;i+=step)d+=`L${x(i).toFixed(1)},${y(a[i]).toFixed(1)}`;return d+`L${x(8760)},${y(a[8759])}`};
+  let g='';
+  niceTicks(ymax).forEach(v=>{g+=`<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text class="num" x="${L-8}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`});
+  [0,2000,4000,6000,8760].forEach(v=>g+=`<text class="num" x="${x(v)}" y="${H-B+18}" text-anchor="${v===0?'start':v===8760?'end':'middle'}">${fmt(v)}</text>`);
+  g+=`<text x="${L}" y="${T-6}">kW</text><text x="${L+pw/2}" y="${H-8}" text-anchor="middle">Hours of the year, sorted from highest to lowest load</text>`;
+  pins.forEach(p=>g+=`<path d="${path(p.sort)}" fill="none" stroke="var(${p.c})" stroke-width="2.5"/>`);
+  g+=`<path d="${path(SORT)}L${x(8760)},${y(0)}L${x(0)},${y(0)}Z" fill="var(--g)" fill-opacity=".18"/><path d="${path(SORT)}" fill="none" stroke="var(--g)" stroke-width="3"/>`;
+  const avg=R.E/8760;g+=`<line x1="${L}" x2="${W-Rm}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--g)" stroke-dasharray="3 4"/>`;
+  g+=`<text x="${W-Rm-6}" y="${y(avg)-7}" text-anchor="end" style="fill:var(--fg);font-weight:600">Average ${fmt(avg)} kW · load factor ${fmt(R.lf*100,1)}%</text>`;
+  const py=y(SORT[0])-8<T+12?y(SORT[0])+18:y(SORT[0])-8;
+  g+=`<text x="${x(0)+10}" y="${py}" style="fill:var(--fg);font-weight:600">Peak ${fmt(SORT[0])} kW</text>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+}
+function drawHeat(){
+  const c=$('heat'),dpr=window.devicePixelRatio||1,W=c.clientWidth||800,H=c.clientHeight||200;
+  c.width=W*dpr;c.height=H*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+  const L=46,T=8,B=26,Rm=8,pw=W-L-Rm,ph=H-T-B,cw=pw/365,ch=ph/24;
+  const probe=document.createElement('span');document.body.appendChild(probe);
+  const col=v=>{probe.style.color=v;return getComputedStyle(probe).color};
+  const b0=col('var(--sunk)').match(/[\d.]+/g).slice(0,3).map(Number),h0=col('var(--g)').match(/[\d.]+/g).slice(0,3).map(Number),mu=col('var(--muted)'),fg=col('var(--fg)');probe.remove();
+  for(let d=0;d<365;d++)for(let h=0;h<24;h++){const f=R.pk?R.net[d*24+h]/R.pk:0;
+    g.fillStyle=`rgb(${b0.map((b,k)=>Math.round(b+(h0[k]-b)*f)).join(',')})`;g.fillRect(L+d*cw,T+h*ch,Math.ceil(cw)+0.5,Math.ceil(ch)+0.5)}
+  g.strokeStyle=fg;g.lineWidth=1.5;g.strokeRect(L+(day-1)*cw,T,Math.max(cw,2),ph);
+  g.fillStyle=mu;g.font='12px '+getComputedStyle(document.body).getPropertyValue('--mono');g.textAlign='right';g.textBaseline='middle';
+  [0,6,12,18].forEach(h=>g.fillText(hh(h),L-6,T+h*ch+ch/2));
+  g.textAlign='center';g.textBaseline='top';let d0=0;MON.forEach((m,i)=>{g.fillText(m,L+(d0+MD[i]/2)*cw,T+ph+7);d0+=MD[i]});
+}
+
+// quick day buttons
+function pickDays(){
+  let hot=0,cold=0,hv=-1e9,cv=1e9;for(let d=0;d<365;d++){let m=0;for(let h=0;h<24;h++)m+=TEMP[d*24+h];if(m>hv){hv=m;hot=d}if(m<cv){cv=m;cold=d}}
+  const pk=Math.floor(R.pkI/24);
+  return[['Peak day',pk+1],['Hottest day',hot+1],['Coldest day',cold+1],['Spring weekday',105],['Summer Sunday',201]];
+}
+function renderDayBtns(){$('dayBtns').innerHTML=pickDays().map(([n,d])=>`<button type="button" data-d="${d}">${n}</button>`).join('')}
+$('dayBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;$('dsel').value=day;drawDay();drawHeat()});
+
+document.addEventListener('input',e=>{const t=e.target;if(!t.id&&t.dataset.pn===undefined&&t.dataset.pon===undefined)return;
+  if(t.id==='dsel'){day=+t.value;drawDay();drawHeat();return}
+  if(t.dataset.pn!==undefined){const p=PORT[+t.dataset.pn];const v=Math.max(0,+t.value||0);if(mode==='num')p.n=v;else p.pct=v;run();return}
+  if(t.dataset.pon!==undefined){PORT[+t.dataset.pon].on=t.checked;run();return}
+  if(t.id==='tot'){totMWh=Math.max(0,+t.value||0);run();return}
+  if(['oOne','oEnd'].includes(t.id))return;
+  if(!(t.id in S))return;
+  S[t.id]=t.type==='checkbox'?t.checked:+t.value;
+  MOD[active]=true;document.querySelectorAll('#presets button').forEach((b,i)=>{if(i===active&&!b.querySelector('.tag'))b.insertAdjacentHTML('beforeend',' <span class="tag" style="color:inherit;border-color:currentColor">changed</span>')});run();renderDayBtns()});
+function selectType(i){active=i;S=SET[i];sync();renderDayBtns()}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)selectType(+b.dataset.i)});
+$('reset').addEventListener('click',()=>{SET[active]=S={...BASE,...PRESETS[active].d};MOD[active]=false;RES[active]=null;sync();renderDayBtns()});
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));run();renderDayBtns()}));
+function renderPins(){
+  $('pins').innerHTML=pins.map((p,i)=>`<span class="pin"><i style="border-color:var(${p.c})"></i>${p.name} · ${fmt(p.sort[0])} kW peak<button type="button" data-x="${i}" aria-label="Remove ${p.name}">×</button></span>`).join('')+(pins.length<4?'<button id="pinBtn" type="button">Pin this curve</button>':'')+(pins.length?'<button id="clr" type="button">Clear pins</button>':'');
+}
+$('pins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='pinBtn'){const used=pins.map(p=>p.c);pins.push({c:pinColors.find(k=>!used.includes(k)),sort:SORT,name:view==='port'?'Portfolio '+(pins.length+1):PRESETS[active].n+(MOD[active]?' (changed)':'')})}
+  else if(b.id==='clr')pins=[];else if(b.dataset.x)pins.splice(+b.dataset.x,1);
+  renderPins();drawLDC()});
+const ro=new ResizeObserver(()=>{if(R){drawDay();drawLDC();drawHeat()}});['day','ldc','heat'].forEach(id=>ro.observe($(id)));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{drawDay();drawLDC();drawHeat()});
+new MutationObserver(()=>{if(R)drawHeat()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+function buildPort(){
+  $('pbody').innerHTML=PRESETS.map((p,i)=>`<tr data-r="${i}"><td data-l="Building type"><label class="chk"><input type="checkbox" data-pon="${i}" checked> ${p.n}</label></td>
+    <td data-l="Entered"><input type="number" data-pn="${i}" min="0" step="1" aria-label="${p.n}"></td>
+    <td class="n" data-l="Buildings"></td><td class="n" data-l="Share of yearly energy"></td><td class="n" data-l="Yearly energy, MWh"></td><td class="n" data-l="Peak, one building"></td>
+    <td data-l="Settings"><button type="button" data-ed="${i}">Edit</button></td></tr>`).join('');
+  syncPortInputs();
+}
+function syncPortInputs(){
+  document.querySelectorAll('[data-pn]').forEach(inp=>{const p=PORT[+inp.dataset.pn];inp.value=mode==='num'?p.n:+p.pct.toFixed(1);inp.step=mode==='num'?1:0.5;if(mode==='pct')inp.max=100;else inp.removeAttribute('max')});
+  document.querySelectorAll('[data-pon]').forEach(c=>c.checked=PORT[+c.dataset.pon].on);
+  $('tot').value=Math.round(totMWh);
+  $('inH').textContent=mode==='num'?'Number of buildings':'Percent of total load';
+  document.querySelectorAll('.ptab tbody td:nth-child(2)').forEach(td=>td.dataset.l=$('inH').textContent);
+  $('totRow').hidden=mode!=='pct';
+  document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+}
+function renderPort(){
+  const c=counts(),E=c.map((k,i)=>k*res(i).E/1000),ET=E.reduce((a,b)=>a+b,0),NT=c.reduce((a,b)=>a+b,0);
+  document.querySelectorAll('#pbody tr').forEach((tr,i)=>{const td=tr.children;tr.classList.toggle('cur',i===active);
+    td[1].querySelector('input').disabled=!PORT[i].on;
+    td[2].textContent=!PORT[i].on?'—':mode==='num'?fmt(c[i]):fmt(c[i],1);
+    td[3].textContent=ET?fmt(E[i]/ET*100,1)+'%':'—';td[4].textContent=fmt(E[i]);
+    td[5].textContent=fmt(res(i).pk)+' kW';
+    td[6].querySelector('button').textContent=i===active?'Editing':'Edit';
+    td[6].querySelector('button').classList.toggle('on',i===active);
+    const old=td[0].querySelector('.tag');if(MOD[i]&&!old)td[0].querySelector('label').insertAdjacentHTML('beforeend','<span class="tag">changed</span>');if(!MOD[i]&&old)old.remove()});
+  const P=portfolio();PF=P;
+  const pctSum=PORT.reduce((a,p)=>a+(p.on?p.pct:0),0);
+  $('fIn').innerHTML=mode==='pct'?(Math.abs(pctSum-100)>0.05?`<span class="warn">${fmt(pctSum,1)}%, should total 100%</span>`:fmt(pctSum,1)+'%'):'';
+  $('fN').textContent=mode==='num'?fmt(NT):fmt(NT,1);$('fS').textContent=ET?'100%':'—';$('fE').textContent=fmt(ET);$('fP').textContent=fmt(P.pk)+' kW peak';
+}
+let PF=null;
+$('pbody').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)selectType(+b.dataset.ed)});
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{const m=b.dataset.m;if(m===mode)return;
+  const c=counts();
+  if(m==='pct'){const E=c.map((k,i)=>k*res(i).E/1000),ET=E.reduce((a,b)=>a+b,0);totMWh=Math.round(ET)||10000;PORT.forEach((p,i)=>p.pct=ET?Math.round(E[i]/ET*1000)/10:0);const sum=PORT.reduce((x,p)=>x+p.pct,0),big=PORT.reduce((bi,p,i)=>p.pct>PORT[bi].pct?i:bi,0);if(ET)PORT[big].pct=Math.round((PORT[big].pct+100-sum)*10)/10}
+  else PORT.forEach((p,i)=>p.n=Math.round(c[i]));
+  mode=m;syncPortInputs();run()}));
+
+// CSV
+let DL;
+(window.claude&&claude.use?claude.use('downloads'):Promise.resolve(null)).then(d=>{DL=d}).catch(()=>{DL=null});
+function buildCSV(){
+  const c=counts(),inc=PRESETS.map((p,i)=>i).filter(i=>c[i]>0),one=$('oOne').checked,end=$('oEnd').checked;
+  const q=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+  const nb=i=>mode==='num'?fmt(c[i]):fmt(c[i],2);
+  const head=['Date','Hour beginning','Hour of year','Temperature (F)'];
+  inc.forEach(i=>head.push(`${PRESETS[i].n} total kW (${nb(i)} building${c[i]===1?"":"s"})`));head.push('Portfolio total kW');
+  if(one)inc.forEach(i=>head.push(`${PRESETS[i].n} one building kW`));
+  if(end)inc.forEach(i=>END.forEach(e=>head.push(`${PRESETS[i].n} ${e.n.toLowerCase()} kW (type total before battery)`)));
+  const rows=[head.map(q).join(',')];const P=portfolio();
+  for(let d=0;d<365;d++){const {m,dd}=dateOf(d+1);const date=`2025-${String(m+1).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+    for(let h=0;h<24;h++){const j=d*24+h;const r=[date,String(h).padStart(2,'0')+':00',j+1,TEMP[j].toFixed(1)];
+      inc.forEach(i=>r.push((c[i]*res(i).net[j]).toFixed(2)));r.push(P.net[j].toFixed(2));
+      if(one)inc.forEach(i=>r.push(res(i).net[j].toFixed(2)));
+      if(end)inc.forEach(i=>res(i).parts.forEach(a=>r.push((c[i]*a[j]).toFixed(2))));
+      rows.push(r.join(','))}}
+  return{csv:rows.join('\r\n')+'\r\n',n:inc.length};
+}
+const msg=t=>{$('csvMsg').textContent=t};
+$('csvBtn').addEventListener('click',()=>{
+  if(!window.claude){const {csv,n}=buildCSV();if(!n){msg('Add at least one building to the portfolio first.');return}
+    const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const l=document.createElement('a');l.href=u;l.download='model-helper-load-portfolio.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+    msg('CSV file created: 8,760 hours, '+n+' building type'+(n>1?'s':'')+'.');return}
+  if(DL===undefined){msg('Still getting ready. Try again in a moment.');return}
+  if(!DL){msg('Saving files isn’t available in this view. Open the page in claude.ai in a web browser to create the file.');return}
+  const {csv,n}=buildCSV();if(!n){msg('Add at least one building to the portfolio first.');return}
+  msg('Confirm the save to download the file.');
+  DL.save({filename:'model-helper-load-portfolio.csv',data:csv}).then(()=>msg('CSV file saved: 8,760 hours, '+n+' building type'+(n>1?'s':'')+'.')).catch(e=>{
+    const c=e&&e.code;msg(c==='declined'?'Not saved.':c==='rate_limited'?'A save prompt is already open. Finish that one first.':c==='host_unavailable'?'This app can’t save files. Open the page in a web browser or on a computer.':'Saving files isn’t available in this view.')});
+});
+
+buildPort();renderPins();sync();renderDayBtns();
+const CBECS=[['Office',13.6,10.1],['Retail (other than mall)',13.7,9.0],['Food sales',53.3,47.4],['Food service',43.8,39.3],['Education',9.4,9.6],['Health care, inpatient',28.8,30.4]];
+function calib(){const rows=PRESETS.map((p,i)=>{const s={...BASE,...p.d};const r=simulate(s);return[p.n,r.E/s.area,...CBECS[i]]});
+  const L=['Preset','Model, kWh per sq ft','CBECS 2018 mean','CBECS 2018 median','CBECS category'];
+  $('calib').querySelector('tbody').innerHTML=rows.map(([n,m,c,mean,med])=>`<tr><td data-l="${L[0]}">${n}</td><td class="n" data-l="${L[1]}">${fmt(m,1)}</td><td class="n" data-l="${L[2]}">${fmt(mean,1)}</td><td class="n" data-l="${L[3]}">${fmt(med,1)}</td><td data-l="${L[4]}">${c}</td></tr>`).join('')}
+calib();
+
+}
+</script>
+
+<!-- Course disclaimer: pop-up shown once per browser session, and repeated in full at the bottom of the page -->
+<style>
+#ce-disc{max-width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;width:100%;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);font-family:var(--body);box-shadow:0 18px 48px rgba(0,0,0,.28)}
+#ce-disc::backdrop{background:rgba(8,12,18,.55)}
+#ce-disc .ce-in{padding:24px 24px 20px}
+#ce-disc .ce-tag{display:inline-block;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+#ce-disc h2{font-family:var(--display);font-size:21px;line-height:1.25;margin:0 0 12px}
+#ce-disc p{margin:0 0 12px;font-size:15px;line-height:1.55}
+#ce-disc .ce-ai{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+#ce-disc .ce-act{display:flex;justify-content:flex-end;margin-top:16px}
+#ce-disc button{font:600 15px var(--body);padding:10px 20px;min-height:44px;border:0;border-radius:8px;background:var(--fg);color:var(--bg);cursor:pointer}
+#ce-disc button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ce-foot{max-width:760px;margin:48px auto 0;width:min(1280px,100%);padding:20px 0 0;border-top:1px solid var(--line);font-family:var(--body);font-size:13.5px;line-height:1.55;color:var(--muted)}
+.ce-foot h2{font-family:var(--display);font-size:15px;color:var(--fg);margin:0 0 8px}
+.ce-foot p{margin:0 0 8px}
+#ce-disc .ce-h3{font-family:var(--display);font-size:17px;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+#ce-disc .ce-list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.5}
+.howbtn{margin-top:12px}
+</style>
+<footer class="ce-foot" aria-label="Disclaimer">
+  <h2>For course use only, not a planning tool</h2>
+  <p>This tool is part of the teaching materials for Electrification and Decarbonization. It is meant to be used together with the lectures, readings and other course material, to help illustrate the concepts covered in class.</p>
+  <p>It is not intended to be used as a planning tool. Its models and figures are simplified for teaching, and its results should not be relied on for system planning, forecasting, investment, operational or regulatory decisions.</p>
+  <p>This tool does not represent the views of the New York State Public Service Commission.</p>
+  <p class="ce-ai">This tool was developed with help from Claude, an AI model made by Anthropic.</p>
+</footer>
+<dialog id="ce-disc" aria-labelledby="ce-disc-title">
+  <form method="dialog" class="ce-in">
+    <span class="ce-tag">Teaching tool</span>
+    <h2 id="ce-disc-title">For course use only, not a planning tool</h2>
+    <p>This tool is part of the teaching materials for Electrification and Decarbonization. It is meant to be used together with the lectures, readings and other course material, to help illustrate the concepts covered in class.</p>
+    <p>It is not intended to be used as a planning tool. Its models and figures are simplified for teaching, and its results should not be relied on for system planning, forecasting, investment, operational or regulatory decisions.</p>
+    <p>This tool does not represent the views of the New York State Public Service Commission.</p>
+    <h3 class="ce-h3">How it works</h3>
+    <ul class="ce-list">
+      <li><b>Portfolio table:</b> a Portfolio table at the top lists all six building types. Tick which types to include, then switch between Number of buildings and Percent of total load.</li>
+      <li><b>Percent mode:</b> “percent of total load” means each type’s share of the portfolio’s yearly electricity use. You enter the portfolio’s total MWh, and the tool works out how many buildings that takes, which can be a fraction. If the shares don’t add up to 100%, a warning appears.</li>
+      <li><b>Settings per building type:</b> each type keeps its own copy of the same controls: hours, weekends, equipment, cooling, electric heat, LEDs, setback and battery. Click Edit on a row to change that type. A “changed” tag appears on any type you’ve adjusted, and Reset to preset puts it back.</li>
+      <li><b>Charts:</b> they show either the building type you’re editing or the whole portfolio.</li>
+      <li><b>Create CSV file:</b> saves one row for each of the year’s 8,760 hours. Each row has the date, the hour, the temperature, kW for each building type and kW for the portfolio. Two options add columns for one building of each type and for the split by end use.</li>
+    </ul>
+    <p class="ce-ai">This tool was developed with help from Claude, an AI model made by Anthropic.</p>
+    <div class="ce-act"><button value="ok" autofocus>I understand</button></div>
+  </form>
+</dialog>
+<script>
+(() => {
+  const d = document.getElementById('ce-disc');
+  if (!d || typeof d.showModal !== 'function') return;
+  const KEY = 'ce-disclaimer-seen:' + location.pathname;
+  const open = () => { if (!d.open) d.showModal(); };
+  d.addEventListener('close', () => { try { sessionStorage.setItem(KEY, '1'); } catch (e) {} });
+  let seen = false;
+  try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+  if (!seen) open();
+  const hb = document.getElementById('howBtn'); if (hb) hb.addEventListener('click', open);
+})();
+</script>
+</body></html>
